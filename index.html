@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="en" data-l="phone" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Life OS">
+<meta name="theme-color" content="#f2f2f7" id="themeColor">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Life OS</title>
+<style>
+  :root{
+    --font:-apple-system,BlinkMacSystemFont,system-ui,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
+    --bg:#f2f2f7;--card:#ffffff;--card2:#f7f7fa;--fill:rgba(120,120,128,.12);--fill2:rgba(120,120,128,.2);
+    --text:#1d1d1f;--text2:#6e6e73;--text3:#8e8e93;--sep:rgba(60,60,67,.22);
+    --blue:#007aff;--blueSoft:rgba(0,122,255,.12);--teal:#30b0c7;--indigo:#5856d6;--orange:#c93400;--orangeSoft:rgba(255,149,0,.16);
+    --green:#248a3d;--greenFill:#34c759;--red:#d70015;--redFill:#ff3b30;
+    --glass:rgba(249,249,251,.78);--glassSolid:#f9f9fb;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 18px rgba(0,0,0,.05);
+    --r:14px;--rs:10px;--bar:52px;--tabs:56px;
+  }
+  html[data-theme=dark]{
+    --bg:#000000;--card:#1c1c1e;--card2:#2c2c2e;--fill:rgba(120,120,128,.24);--fill2:rgba(120,120,128,.36);
+    --text:#f5f5f7;--text2:#a1a1a6;--text3:#7c7c80;--sep:rgba(84,84,88,.55);
+    --blue:#0a84ff;--blueSoft:rgba(10,132,255,.2);--teal:#40c8e0;--indigo:#7d7aff;--orange:#ff9f0a;--orangeSoft:rgba(255,159,10,.2);
+    --green:#30d158;--greenFill:#30d158;--red:#ff453a;--redFill:#ff453a;
+    --glass:rgba(22,22,24,.72);--glassSolid:#161618;--shadow:none;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:17px/1.35 var(--font);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+  body{overflow:hidden}
+  button,input,select,textarea{font:inherit;color:inherit}
+  a{color:var(--blue);text-decoration:none}
+  .ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+  .ic.sm{width:18px;height:18px}
+  /* shell */
+  #app{position:relative;display:flex;height:var(--appH,100vh);width:100%;overflow:hidden;margin:0 auto;background:var(--bg)}
+  #main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column}
+  #scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding-top:calc(var(--bar) + env(safe-area-inset-top));padding-bottom:calc(var(--tabs) + env(safe-area-inset-bottom) + 24px)}
+  #view{max-width:1400px;margin:0 auto;padding:0 16px 8px}
+  .glass{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
+  @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.glass{background:var(--glassSolid)}}
+  #bar{position:absolute;top:0;left:0;right:0;z-index:5;height:calc(var(--bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 8px 0 8px;display:flex;align-items:center;gap:4px;border-bottom:.5px solid transparent;transition:border-color .2s}
+  #bar.scrolled{border-bottom-color:var(--sep)}
+  #barTitle{flex:1;text-align:center;font-weight:600;font-size:17px;opacity:0;transition:opacity .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #bar.scrolled #barTitle{opacity:1}
+  .bbtn{background:none;border:0;color:var(--blue);min-width:44px;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:2px;padding:0 8px;cursor:pointer;font-size:17px}
+  .bbtn:active{background:var(--fill)}
+  .bbtn.hide{display:none}
+  #tabs{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;border-top:.5px solid var(--sep);padding-bottom:env(safe-area-inset-bottom)}
+  #tabs button{flex:1;background:none;border:0;height:var(--tabs);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--text3);font-size:10.5px;font-weight:500;cursor:pointer;padding-top:4px}
+  #tabs button.on{color:var(--blue)}
+  #tabs .ic{width:25px;height:25px}
+  #side{display:none;flex:none;flex-direction:column;background:var(--card2);border-right:.5px solid var(--sep);padding:calc(env(safe-area-inset-top) + 14px) 10px 14px calc(env(safe-area-inset-left) + 10px);overflow-y:auto}
+  html[data-theme=dark] #side{background:#111113}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;padding:4px 10px 14px}
+  .brand i{width:30px;height:30px;border-radius:8px;background:var(--blue);display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal}
+  .brand i .ic{width:18px;height:18px;stroke-width:2.4}
+  .sItem{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;text-align:left;padding:9px 10px;border-radius:9px;color:var(--text);cursor:pointer;font-size:16px;min-height:44px}
+  .sItem .ic{color:var(--blue)}
+  .sItem:hover{background:var(--fill)}
+  .sItem.on{background:var(--blue);color:#fff}
+  .sItem.on .ic{color:#fff}
+  .sItem span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sFoot{margin-top:auto;padding:12px 10px 0;font-size:12.5px;color:var(--text3)}
+  .sFoot button{margin-top:8px}
+  .searchBox{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:10px;padding:0 10px;height:38px;color:var(--text3);margin:0 0 10px;cursor:pointer;border:0;width:100%;font-size:15px}
+  .kbd{margin-left:auto;font-size:12px;border:.5px solid var(--sep);border-radius:5px;padding:0 5px}
+  /* layouts */
+  html[data-l=tabp] #side,html[data-l=tabl] #side,html[data-l=desk] #side{display:flex}
+  html[data-l=tabp] #tabs,html[data-l=tabl] #tabs,html[data-l=desk] #tabs{display:none}
+  html[data-l=tabp] #scroll,html[data-l=tabl] #scroll,html[data-l=desk] #scroll{padding-bottom:40px}
+  html[data-l=tabl] #side{width:250px}
+  html[data-l=desk] #side{width:256px}
+  html[data-l=tabp] #side{width:76px;padding-left:calc(env(safe-area-inset-left) + 10px)}
+  html[data-l=tabp] #side .sItem span,html[data-l=tabp] #side .brand b,html[data-l=tabp] #side .sFoot,html[data-l=tabp] #side .searchBox span,html[data-l=tabp] #side .kbd{display:none}
+  html[data-l=tabp] #side .sItem,html[data-l=tabp] #side .searchBox{justify-content:center;padding:9px 0}
+  html[data-l=tabp].sideOpen #side{position:absolute;z-index:30;top:0;bottom:0;left:0;width:270px;box-shadow:0 0 40px rgba(0,0,0,.25)}
+  html[data-l=tabp].sideOpen #side .sItem span,html[data-l=tabp].sideOpen #side .brand b,html[data-l=tabp].sideOpen #side .sFoot,html[data-l=tabp].sideOpen #side .searchBox span,html[data-l=tabp].sideOpen #side .kbd{display:inline}
+  html[data-l=tabp].sideOpen #side .sItem,html[data-l=tabp].sideOpen #side .searchBox{justify-content:flex-start;padding:9px 10px}
+  html[data-l=tabp].sideOpen #side .sFoot{display:block}
+  #sideBtn{display:none}
+  html[data-l=tabp] #sideBtn{display:flex}
+  html:not([data-l=phone]) #view{padding:0 28px 8px}
+  /* type */
+  h1.large{font-size:34px;line-height:1.12;font-weight:700;letter-spacing:.2px;margin:6px 4px 2px}
+  .sub{color:var(--text2);font-size:15px;margin:0 4px 16px}
+  h2.sec{font-size:20px;font-weight:700;margin:22px 4px 8px;display:flex;align-items:center;gap:8px}
+  h2.sec .act{margin-left:auto;font-size:15px;font-weight:400}
+  h3{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.3px;margin:18px 16px 6px}
+  .muted{color:var(--text2);font-size:14px}
+  .tiny{color:var(--text3);font-size:12.5px}
+  .empty{color:var(--text3);font-size:15px;padding:14px 16px;margin:0}
+  /* grouped lists */
+  .group{background:var(--card);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);margin-bottom:12px}
+  .pad{padding:14px 16px}
+  .cell{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:44px;position:relative;background:var(--card)}
+  .cell+.cell::before,.cell+.more::before,.more+.cell::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+  .cell.tap{cursor:pointer}
+  .cell.tap:active{background:var(--fill)}
+  .grow{flex:1;min-width:0}
+  .t{font-size:16px}
+  .t2{color:var(--text2);font-size:14px;margin-top:1px}
+  .trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chev{color:var(--text3)}
+  .val{color:var(--text2);font-size:15px;white-space:nowrap}
+  .num{font-variant-numeric:tabular-nums}
+  .tag{display:inline-block;font-size:12px;font-weight:500;padding:2px 8px;border-radius:20px;background:var(--fill);color:var(--text2);margin:3px 4px 0 0;vertical-align:middle}
+  .tag.blue{background:var(--blueSoft);color:var(--blue)}
+  .tag.late{background:var(--orangeSoft);color:var(--orange)}
+  .tag.good{background:rgba(52,199,89,.16);color:var(--green)}
+  .tag.bad{background:rgba(255,59,48,.13);color:var(--red)}
+  .in{color:var(--green)} .out{color:var(--red)}
+  /* controls */
+  button.btn,a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--fill);color:var(--blue);font-size:16px;font-weight:500;cursor:pointer;text-decoration:none}
+  button.btn.primary,a.btn.primary{background:var(--blue);color:#fff}
+  button.btn.danger{color:var(--red)}
+  button.btn.sm,a.btn.sm{min-height:36px;padding:0 12px;font-size:15px;border-radius:10px}
+  button.btn:disabled{opacity:.45}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .link{background:none;border:0;color:var(--blue);font-size:15px;padding:8px 4px;cursor:pointer;min-height:36px}
+  label.l{display:block;font-size:13px;color:var(--text2);margin:12px 2px 5px}
+  input[type=text],input[type=url],input[type=email],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=search],select,textarea{width:100%;border:0;background:var(--fill);border-radius:10px;padding:11px 12px;font-size:16px;min-height:44px;outline:none;-webkit-appearance:none;appearance:none}
+  input[type=date],input[type=time]{min-height:44px;display:block}
+  select{background-image:linear-gradient(45deg,transparent 50%,var(--text3) 50%),linear-gradient(135deg,var(--text3) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+  input:focus,select:focus,textarea:focus{box-shadow:0 0 0 2px var(--blue)}
+  textarea{min-height:88px;resize:vertical;line-height:1.4}
+  .two{display:flex;gap:10px}.two>*{flex:1;min-width:0}
+  .check{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:16px}
+  input[type=checkbox]{width:24px;height:24px;flex:none;-webkit-appearance:none;appearance:none;border-radius:12px;border:1.5px solid var(--text3);background:transparent;cursor:pointer;margin:0;position:relative}
+  input[type=checkbox]:checked{background:var(--blue);border-color:var(--blue)}
+  input[type=checkbox]:checked::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  input.sw{width:51px;height:31px;border-radius:16px;border:0;background:var(--fill2);transition:background .2s}
+  input.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s;border:0}
+  input.sw:checked{background:var(--greenFill)}
+  input.sw:checked::after{transform:translateX(20px);left:2px;top:2px;width:27px;height:27px;border:0}
+  .seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:2px;margin:0 0 12px}
+  .seg button{flex:1;border:0;background:none;border-radius:7px;min-height:32px;font-size:14px;font-weight:500;color:var(--text);cursor:pointer;padding:0 8px;white-space:nowrap}
+  .seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  html[data-theme=dark] .seg button.on{background:#636366}
+  .scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .scrollx::-webkit-scrollbar{display:none}
+  .chips{display:flex;gap:8px;padding:2px 2px 12px}
+  .chips button{flex:none;border:0;background:var(--card);border-radius:18px;min-height:36px;padding:0 14px;font-size:15px;cursor:pointer;box-shadow:var(--shadow);white-space:nowrap}
+  .chips button.on{background:var(--blue);color:#fff}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .toolbar select,.toolbar input{width:auto;flex:1;min-width:130px}
+  /* layout grids */
+  .cols{display:grid;grid-template-columns:1fr;gap:0 20px;align-items:start}
+  html[data-l=tabl] .cols,html[data-l=tabp] .cols.c2{grid-template-columns:1fr 1fr}
+  html[data-l=desk] .cols{grid-template-columns:1fr 1fr 1fr}
+  html[data-l=desk] .cols.c2{grid-template-columns:1.25fr 1fr}
+  .tiles{display:grid;grid-auto-flow:column;grid-auto-columns:156px;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;padding:2px 2px 4px;margin:0 -16px 6px;padding-left:16px;padding-right:16px;scrollbar-width:none}
+  .tiles::-webkit-scrollbar{display:none}
+  html:not([data-l=phone]) .tiles{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);grid-auto-columns:auto;margin:0 0 6px;padding:2px 0 4px;overflow:visible}
+  html[data-l=desk] .tiles{grid-template-columns:repeat(6,1fr)}
+  .tile{scroll-snap-align:start;background:var(--card);border-radius:var(--r);padding:12px 13px 10px;box-shadow:var(--shadow);min-width:0}
+  .tile .lb{font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile .v{font-size:26px;font-weight:700;letter-spacing:-.3px;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tile .d{font-size:12.5px;margin-top:1px;white-space:nowrap}
+  .tile .spk{margin-top:6px;display:block;width:100%;height:28px}
+  .rings{display:flex;justify-content:space-around;gap:8px;padding:14px 8px}
+  .ring{text-align:center;font-size:13px;color:var(--text2)}
+  .ring b{display:block;color:var(--text);font-size:15px}
+  /* charts */
+  .chart{display:block;width:100%;overflow:visible}
+  .chart text{font-size:11px;fill:var(--text3);font-family:var(--font)}
+  .chart .ax{stroke:var(--sep);stroke-width:1}
+  .chart .s1{fill:var(--blue);stroke:var(--blue)} .chart .s2{fill:var(--teal);stroke:var(--teal)} .chart .s3{fill:var(--indigo);stroke:var(--indigo)}
+  .chart .sin{fill:var(--greenFill);stroke:var(--greenFill)} .chart .sout{fill:var(--redFill);stroke:var(--redFill)}
+  .chart .ln{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+  .chart .hit{fill:transparent;stroke:none;cursor:pointer}
+  .chart .lab{font-size:11.5px;font-weight:600}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin:0 0 8px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:0}
+  .hb{margin:9px 0}
+  .hb .r{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px;gap:8px}
+  .hb .r span:last-child{color:var(--text2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hb .track{height:8px;border-radius:4px;background:var(--fill);overflow:hidden}
+  .hb .bar{height:100%;border-radius:4px;background:var(--blue)}
+  .hb .bar.in{background:var(--greenFill)}
+  #tip{position:absolute;z-index:60;display:none;background:var(--text);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-8px}
+  /* Tell my OS */
+  .tell textarea{min-height:64px;background:var(--fill)}
+  .tell .hint{font-size:13px;color:var(--text3);margin-top:6px}
+  .preview{margin-top:12px;border-radius:12px;background:var(--blueSoft);padding:12px}
+  .preview .sum{font-weight:600}
+  .hide{display:none!important}
+  /* leads */
+  .msg{background:var(--fill);border-radius:12px;padding:10px 12px;font-size:15px;margin-top:10px;white-space:pre-wrap}
+  .split{display:block}
+  html:not([data-l=phone]) .split{display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:20px;align-items:start}
+  html:not([data-l=phone]) .split .pane{position:-webkit-sticky;position:sticky;top:8px}
+  .cell.sel{background:var(--blueSoft)}
+  /* CRM board */
+  .board{display:flex;gap:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 16px;align-items:flex-start}
+  .col{flex:0 0 260px;background:var(--fill);border-radius:var(--r);padding:8px;min-height:120px;transition:background .15s}
+  html[data-l=desk] .col{flex:1 0 230px}
+  .col.over{background:var(--blueSoft)}
+  .colh{display:flex;justify-content:space-between;align-items:baseline;padding:4px 6px 8px;font-weight:600;font-size:15px}
+  .colh span{font-weight:400;font-size:12.5px;color:var(--text2)}
+  .dcard{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow);cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .dcard .t{font-weight:600;font-size:15px}
+  .dcard.ghost{position:absolute;z-index:70;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,.22);transform:rotate(2deg);width:240px}
+  .dcard.lift{opacity:.35}
+  .stageSel{width:auto;min-height:34px;padding:5px 28px 5px 10px;font-size:14px;border-radius:8px}
+  /* timeline */
+  .tl{position:relative;padding-left:18px;margin:6px 0 0}
+  .tl::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;border-left:1.5px solid var(--sep)}
+  .tl .e{position:relative;padding:6px 0 10px}
+  .tl .e::before{content:"";position:absolute;left:-17px;top:11px;width:9px;height:9px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px var(--card)}
+  .tl .e.sys::before{background:var(--text3)}
+  /* sheet */
+  #sheetWrap{position:absolute;inset:0;z-index:40;display:none}
+  #sheetWrap.open{display:block}
+  #shade{position:absolute;inset:0;background:rgba(0,0,0,.32)}
+  #sheet{position:absolute;left:0;right:0;bottom:0;top:calc(env(safe-area-inset-top) + 12px);background:var(--bg);border-radius:14px 14px 0 0;display:flex;flex-direction:column;overflow:hidden;animation:up .28s ease}
+  html:not([data-l=phone]) #sheet{left:auto;top:0;width:460px;max-width:92%;border-radius:0;border-left:.5px solid var(--sep);animation:inr .25s ease}
+  @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  @keyframes inr{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
+  #sheetHead{display:flex;align-items:center;gap:6px;padding:8px 8px;border-bottom:.5px solid var(--sep);min-height:52px}
+  #sheetHead b{flex:1;text-align:center;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sheetBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px calc(28px + env(safe-area-inset-bottom))}
+  #toast{position:absolute;left:50%;bottom:calc(var(--tabs) + env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);z-index:80;display:none;max-width:min(92%,520px);background:var(--text);color:var(--bg);padding:11px 16px;border-radius:14px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.2);text-align:center}
+  html:not([data-l=phone]) #toast{bottom:24px}
+  table.tb{width:100%;border-collapse:collapse;font-size:15px}
+  table.tb th{font-size:12.5px;font-weight:600;color:var(--text2);text-align:left;padding:8px 16px;border-bottom:.5px solid var(--sep)}
+  table.tb td{padding:10px 16px;border-bottom:.5px solid var(--sep)}
+  table.tb tr:last-child td{border-bottom:0}
+  table.tb .n{text-align:right;font-variant-numeric:tabular-nums}
+  .spin{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .skel{height:84px;border-radius:var(--r);background:var(--card);opacity:.6;margin-bottom:12px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><i><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></i><b>Life OS</b></div>
+    <button class="searchBox" type="button" data-go="search"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg><span>Search</span><span class="kbd">⌘K</span></button>
+    <div id="sideNav"></div>
+    <div class="sFoot"><div id="syncStamp">Not synced yet</div><button class="btn sm" type="button" data-act="syncNow">Sync now</button></div>
+  </aside>
+  <div id="main">
+    <header id="bar" class="glass">
+      <button class="bbtn" id="sideBtn" type="button" aria-label="Show sidebar"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button>
+      <button class="bbtn hide" id="backBtn" type="button" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span id="backLabel">Back</span></button>
+      <div id="barTitle">Today</div>
+      <button class="bbtn" id="searchBtn" type="button" aria-label="Search"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>
+      <button class="bbtn" id="syncBtn" type="button" aria-label="Sync now"><svg class="ic" viewBox="0 0 24 24"><path d="M19 8a7.5 7.5 0 0 0-13.4-1.5M5 3.5V7h3.5M5 16a7.5 7.5 0 0 0 13.4 1.5M19 20.5V17h-3.5"/></svg></button>
+    </header>
+    <div id="scroll"><div id="view"></div></div>
+    <nav id="tabs" class="glass"></nav>
+  </div>
+  <div id="sheetWrap"><div id="shade"></div><div id="sheet"><div id="sheetHead"><button class="bbtn" type="button" id="sheetClose">Close</button><b id="sheetTitle"></b><span style="min-width:64px"></span></div><div id="sheetBody"></div></div></div>
+  <div id="tip"></div>
+  <div id="toast" role="status"></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  // ---------------------------------------------------------------- basics
+  var app = document.getElementById('app');
+  var view = document.getElementById('view');
+  var scroller = document.getElementById('scroll');
+  var html = document.documentElement;
+  var inSheet = typeof google !== 'undefined' && google.script && google.script.run;
+  var state = { view: 'today', campaign: '', stage: 'Open', meta: null, campaigns: [], crm: null, crmTab: 'pipeline', pipeline: '',
+    filter: { text: '', tag: '', product: '', status: 'Open', view: '' }, moneyRange: 'week', lead: null, leads: [], lastSync: 0,
+    loadedAt: 0, layout: '', from: '' };
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) { /* private mode */ } }
+  };
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function safeUrl(u) { return /^(https:\/\/|tel:|mailto:)/.test(String(u || '')) ? String(u) : ''; }
+  function enc(s) { return encodeURIComponent(String(s || '')); }
+  function rupees(n) { return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN'); }
+  function amount(n, cur) { return cur === '$' ? '$' + Math.round(Number(n) || 0).toLocaleString('en-US') : rupees(n); }
+  function opt(v, label, sel) { return '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(label === undefined ? v : label) + '</option>'; }
+  function pad2(n) { return ('0' + n).slice(-2); }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function niceDate(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return String(s || '');
+    var t = today();
+    if (s === t) return 'Today';
+    var d = new Date(s + 'T12:00:00'), n = new Date(t + 'T12:00:00');
+    var diff = Math.round((d - n) / 86400000);
+    if (diff === 1) return 'Tomorrow';
+    if (diff === -1) return 'Yesterday';
+    var m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+    return d.getDate() + ' ' + m;
+  }
+  function ago(ms) {
+    if (!ms) return 'Not synced yet';
+    var s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (s < 60) return 'Synced just now';
+    if (s < 3600) return 'Synced ' + Math.round(s / 60) + ' min ago';
+    if (s < 86400) return 'Synced ' + Math.round(s / 3600) + ' h ago';
+    return 'Synced ' + Math.round(s / 86400) + ' d ago';
+  }
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.style.display = 'none'; }, 3500);
+  }
+  function fail(e) { toast((e && e.message) ? e.message : 'Something went wrong. Try again.'); }
+  function closest(el, sel) {
+    while (el && el !== document) { if (el.matches && el.matches(sel)) return el; el = el.parentNode; }
+    return null;
+  }
+  function val(id, root) { var e = (root || document).querySelector('#' + id); return e ? e.value : ''; }
+  function checked(id) { var e = document.getElementById(id); return !!(e && e.checked); }
+
+  // ---------------------------------------------------------------- talking to the sheet
+  // Inside the sheet's web app this uses google.script.run. As the home-screen app it posts to the web app
+  // address with the phone key, as plain text, so the browser sends no preflight request.
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (inSheet) {
+      return new Promise(function (resolve, reject) {
+        var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e); });
+        r[fn].apply(r, args);
+      });
+    }
+    var url = store.get('lifeos_url'), key = store.get('lifeos_key');
+    if (!url || !key) return Promise.reject(new Error('Connect the app first, in Settings.'));
+    return fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ key: key, fn: fn, args: args }) })
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        var j;
+        try { j = JSON.parse(t); } catch (e) { throw new Error('The web app did not answer. Check its address and that it is deployed for Anyone.'); }
+        if (!j.ok) { if (j.auth) setTimeout(function () { go('setup'); }, 1500); throw new Error(j.error || 'Something went wrong.'); }
+        return j.result;
+      });
+  }
+  // Reads are kept on the device for a quick first draw, then refreshed from the sheet.
+  var READS = ['apiToday', 'apiTasks', 'apiCampaigns', 'apiMoney', 'apiWeek', 'apiCharts', 'apiCrm', 'apiCities', 'apiMeta'];
+  function cacheKey(fn, args) { return 'lc:' + fn + ':' + JSON.stringify(args || []); }
+  function cached(fn, args) {
+    var raw = store.get(cacheKey(fn, args));
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch (e) { return null; }
+  }
+  function read(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return call.apply(null, [fn].concat(args)).then(function (r) {
+      if (READS.indexOf(fn) >= 0 || fn === 'apiLeads') store.set(cacheKey(fn, args), JSON.stringify(r));
+      return r;
+    });
+  }
+  function dropCache() {
+    try {
+      var ks = [];
+      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('lc:') === 0) ks.push(k); }
+      ks.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) { /* private mode */ }
+  }
+  // Writes go through here so cached reads are dropped and the next draw is fresh.
+  function write(fn) {
+    return call.apply(null, arguments).then(function (r) { dropCache(); return r; });
+  }
+  function typing() {
+    var a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox');
+  }
+
+  // ---------------------------------------------------------------- icons (drawn for this app)
+  var P = {
+    today: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    crm: '<rect x="3.5" y="4.5" width="5" height="15" rx="1.5"/><rect x="9.5" y="4.5" width="5" height="10" rx="1.5"/><rect x="15.5" y="4.5" width="5" height="6.5" rx="1.5"/>',
+    leads: '<circle cx="11" cy="11" r="6.5"/><path d="M11 7.5v7M7.5 11h7M16 16l4 4"/>',
+    money: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
+    week: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h2M14 14h2"/>',
+    tasks: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M3.5 6.5l1.2 1.2 2-2.2M3.5 12l1.2 1.2 2-2.2M3.5 17.5l1.2 1.2 2-2.2"/>',
+    find: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+    more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
+    chev: '<path d="M9 5l7 7-7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    phone: '<path d="M6.5 3.5h3l1.5 4-2 1.3a11 11 0 0 0 5.2 5.2l1.3-2 4 1.5v3a2 2 0 0 1-2 2A15.5 15.5 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>',
+    mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>',
+    chat: '<path d="M4 18.5l1.2-3.6A7.5 7.5 0 1 1 8.6 18z"/>',
+    sheet: '<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M4 9h16M4 14.5h16M10 9v11.5"/>'
+  };
+  function icon(name, cls) { return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (P[name] || '') + '</svg>'; }
+
+  // ---------------------------------------------------------------- views and navigation
+  var VIEWS = {
+    today: { title: 'Today', icon: 'today' }, crm: { title: 'CRM', icon: 'crm' }, leads: { title: 'Leads', icon: 'leads' },
+    money: { title: 'Money', icon: 'money' }, week: { title: 'This week', icon: 'week' }, tasks: { title: 'Tasks', icon: 'tasks' },
+    find: { title: 'Find leads', icon: 'find' }, search: { title: 'Search', icon: 'search' }, settings: { title: 'Settings', icon: 'settings' },
+    more: { title: 'More', icon: 'more' }, setup: { title: 'Connect', icon: 'settings' }
+  };
+  var TABS = ['today', 'crm', 'leads', 'money', 'more'];
+  var SIDE = ['today', 'crm', 'leads', 'money', 'tasks', 'week', 'find', 'settings'];
+  var UNDER_MORE = ['tasks', 'week', 'find', 'search', 'settings', 'setup'];
+  function drawNav() {
+    document.getElementById('tabs').innerHTML = TABS.map(function (v) {
+      var on = v === state.view || (v === 'more' && UNDER_MORE.indexOf(state.view) >= 0);
+      return '<button type="button" data-go="' + v + '" class="' + (on ? 'on' : '') + '">' + icon(VIEWS[v].icon) + '<span>' + VIEWS[v].title + '</span></button>';
+    }).join('');
+    document.getElementById('sideNav').innerHTML = SIDE.map(function (v) {
+      return '<button type="button" class="sItem' + (v === state.view ? ' on' : '') + '" data-go="' + v + '" title="' + VIEWS[v].title + '">' +
+        icon(VIEWS[v].icon) + '<span>' + VIEWS[v].title + '</span></button>';
+    }).join('');
+    var phone = state.layout === 'phone';
+    var back = phone && UNDER_MORE.indexOf(state.view) >= 0;
+    document.getElementById('backBtn').className = 'bbtn' + (back ? '' : ' hide');
+    document.getElementById('backLabel').textContent = 'More';
+    document.getElementById('searchBtn').className = 'bbtn' + (state.view === 'search' ? ' hide' : '');
+    document.getElementById('barTitle').textContent = VIEWS[state.view].title;
+    stamp();
+  }
+  function stamp() {
+    var s = document.getElementById('syncStamp');
+    if (s) s.textContent = ago(state.lastSync);
+    var t = document.getElementById('syncText');
+    if (t) t.textContent = ago(state.lastSync);
+  }
+  setInterval(stamp, 60000);
+
+  var RENDER = {};
+  function go(v, keepScroll) {
+    if (!VIEWS[v]) v = 'today';
+    if (!inSheet && v !== 'setup' && v !== 'settings' && (!store.get('lifeos_url') || !store.get('lifeos_key'))) v = 'setup';
+    if (state.view !== v) state.from = state.view;
+    state.view = v;
+    html.className = html.className.replace(/\bsideOpen\b/, '').trim();
+    drawNav();
+    if (!keepScroll) scroller.scrollTop = 0;
+    onScroll();
+    var p = RENDER[v]();
+    state.loadedAt = Date.now();
+    if (p && p.catch) p.catch(function (e) { view.innerHTML = head(VIEWS[v].title) + '<div class="group pad">I couldn\'t load this. ' + esc(e && e.message) + '</div>'; });
+  }
+  function refresh() { go(state.view, true); }
+  function head(title, sub, action) {
+    return '<h1 class="large">' + esc(title) + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '<div style="height:12px"></div>') + (action || '');
+  }
+  function skeleton(title) { view.innerHTML = head(title) + '<div class="skel"></div><div class="skel"></div><div class="skel" style="height:160px"></div>'; }
+  // Draw from the device copy first, then from the sheet. A fresh draw waits while you are typing.
+  function draw(viewName, fn, args, paint) {
+    var c = cached(fn, args);
+    if (c) paint(c); else skeleton(VIEWS[viewName].title);
+    return read.apply(null, [fn].concat(args)).then(function (d) {
+      if (state.view !== viewName) return;
+      if (c && typing()) return;
+      paint(d);
+    });
+  }
+  function group(title, body, act) {
+    return (title ? '<h2 class="sec">' + esc(title) + (act || '') + '</h2>' : '') + '<div class="group">' + body + '</div>';
+  }
+  function cell(main, sub, right, attrs) {
+    return '<div class="cell' + (attrs ? ' tap' : '') + '"' + (attrs || '') + '><div class="grow"><div class="t trunc">' + main + '</div>' +
+      (sub ? '<div class="t2 trunc">' + sub + '</div>' : '') + '</div>' + (right || '') + (attrs ? icon('chev', 'sm chev') : '') + '</div>';
+  }
+  function empty(text) { return '<p class="empty">' + esc(text) + '</p>'; }
+
+  // ---------------------------------------------------------------- layout, theme, scroll
+  function layoutFor(w) { return w < 768 ? 'phone' : w < 1024 ? 'tabp' : w < 1180 ? 'tabl' : 'desk'; }
+  function relayout(force) {
+    html.style.setProperty('--appH', window.innerHeight + 'px');
+    var l = layoutFor(app.clientWidth || window.innerWidth);
+    if (l !== state.layout || force) {
+      var first = !state.layout;
+      state.layout = l;
+      html.setAttribute('data-l', l);
+      if (!first) refresh();
+    }
+  }
+  window.lifeosRelayout = relayout;
+  var rt = null;
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { relayout(); }, 120); });
+  window.addEventListener('orientationchange', function () { setTimeout(function () { relayout(); }, 300); });
+
+  var dark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyTheme() {
+    var pick = store.get('lifeos_theme') || 'auto';
+    var t = pick === 'auto' ? (dark && dark.matches ? 'dark' : 'light') : pick;
+    html.setAttribute('data-theme', t);
+    document.getElementById('themeColor').setAttribute('content', t === 'dark' ? '#000000' : '#f2f2f7');
+  }
+  if (dark) { if (dark.addEventListener) dark.addEventListener('change', applyTheme); else if (dark.addListener) dark.addListener(applyTheme); }
+  applyTheme();
+
+  function onScroll() {
+    var b = document.getElementById('bar');
+    var on = scroller.scrollTop > 34;
+    if (on !== (b.className.indexOf('scrolled') >= 0)) b.className = 'glass' + (on ? ' scrolled' : '');
+    hideTip();
+  }
+  scroller.addEventListener('scroll', onScroll, { passive: true });
+
+  // ---------------------------------------------------------------- charts (plain SVG, same look in light and dark)
+  function fmtN(n, kind) { return kind === 'money' ? rupees(n) : String(Math.round(Number(n) || 0)); }
+  function sparkline(arr, cls) {
+    arr = (arr || []).map(function (x) { return Number(x) || 0; });
+    if (arr.length < 2) return '';
+    var max = Math.max.apply(null, arr), min = Math.min.apply(null, arr);
+    var span = max - min || 1, w = 100, h = 28;
+    var pts = arr.map(function (v, i) { return (i * w / (arr.length - 1)).toFixed(1) + ',' + (h - 3 - (v - min) / span * (h - 6)).toFixed(1); });
+    var last = pts[pts.length - 1].split(',');
+    return '<svg class="spk chart" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline class="ln ' + (cls || 's1') +
+      '" points="' + pts.join(' ') + '" vector-effect="non-scaling-stroke" style="stroke-width:1.6"/>' +
+      '<circle class="' + (cls || 's1') + '" cx="' + last[0] + '" cy="' + last[1] + '" r="2.2" style="stroke:none"/></svg>';
+  }
+  function tile(t) {
+    var d = '';
+    if (t.prev !== null && t.prev !== undefined) {
+      var diff = (Number(t.value) || 0) - (Number(t.prev) || 0);
+      var sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
+      var good = t.kind === 'count-bad' ? diff <= 0 : diff >= 0;
+      d = diff === 0 ? '<div class="d tiny">Same as last week</div>' :
+        '<div class="d ' + (good ? 'in' : 'out') + '">' + sign + fmtN(Math.abs(diff), t.kind) + ' vs last week</div>';
+    } else if (t.kind === 'count-bad') {
+      d = '<div class="d ' + (t.value ? 'out' : 'tiny') + '">' + (t.value ? 'Worth a look today' : 'All caught up') + '</div>';
+    } else d = '<div class="d tiny">' + esc(t.note || '') + '&nbsp;</div>';
+    return '<div class="tile"><div class="lb">' + esc(t.label) + '</div><div class="v">' + fmtN(t.value, t.kind) + '</div>' + d +
+      sparkline(t.spark, t.kind === 'count-bad' ? 'sout' : 's1') + '</div>';
+  }
+  function tiles(list) { return '<div class="tiles">' + list.map(tile).join('') + '</div>'; }
+  function ring(done, total, label) {
+    var r = 26, c = 2 * Math.PI * r, f = total ? Math.min(1, done / total) : 0;
+    return '<div class="ring"><svg width="68" height="68" viewBox="0 0 68 68" aria-hidden="true">' +
+      '<circle cx="34" cy="34" r="' + r + '" fill="none" stroke="var(--fill)" stroke-width="7"/>' +
+      '<circle cx="34" cy="34" r="' + r + '" fill="none" stroke="var(--blue)" stroke-width="7" stroke-linecap="round" stroke-dasharray="' +
+      (c * f).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 34 34)"/>' +
+      '<text x="34" y="39" text-anchor="middle" style="font:600 15px var(--font);fill:var(--text)">' + (total ? Math.round(f * 100) + '%' : '–') + '</text></svg>' +
+      '<b>' + done + ' of ' + total + '</b>' + esc(label) + '</div>';
+  }
+  // Horizontal bars with the label and value written on them, so no legend is needed.
+  function hbars(items, kind, cls) {
+    items = (items || []).filter(function (x) { return Number(x.value) > 0; });
+    if (!items.length) return empty('Nothing to show yet.');
+    var max = Math.max.apply(null, items.map(function (x) { return Number(x.value) || 0; })) || 1;
+    return items.map(function (x) {
+      return '<div class="hb"><div class="r"><span class="trunc">' + esc(x.name) + '</span><span>' + fmtN(x.value, kind) + (x.extra ? ' · ' + esc(x.extra) : '') + '</span></div>' +
+        '<div class="track"><div class="bar ' + (cls || '') + '" style="width:' + Math.max(2, Math.round((Number(x.value) || 0) / max * 100)) + '%"></div></div></div>';
+    }).join('');
+  }
+  function legend(series) {
+    return '<div class="legend">' + series.map(function (s) {
+      return '<span><i style="background:var(' + ({ s1: '--blue', s2: '--teal', s3: '--indigo', sin: '--greenFill', sout: '--redFill' }[s.cls] || '--blue') + ')"></i>' + esc(s.name) + '</span>';
+    }).join('') + '</div>';
+  }
+  function niceMax(m) {
+    if (m <= 0) return 1;
+    var p = Math.pow(10, Math.floor(Math.log(m) / Math.LN10)), n = m / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+  }
+  function short(n, kind) {
+    n = Number(n) || 0;
+    var pre = kind === 'money' ? '₹' : '';
+    if (n >= 100000) return pre + (n / 100000).toFixed(n >= 1000000 ? 0 : 1).replace(/\.0$/, '') + 'L';
+    if (n >= 1000) return pre + (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k';
+    return pre + Math.round(n);
+  }
+  // Columns grouped per label. Tap a column for its value.
+  function columns(series, labels, kind) {
+    var W = 340, H = 150, L = 34, B = 22, T = 8;
+    var max = niceMax(Math.max.apply(null, [0].concat.apply([], series.map(function (s) { return s.data.map(Number); }))));
+    var n = labels.length, gw = (W - L) / n, bw = Math.max(3, Math.min(16, (gw - 6) / series.length));
+    var h = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+    [0, 0.5, 1].forEach(function (f) {
+      var y = (T + (H - B - T) * (1 - f)).toFixed(1);
+      h += '<text x="' + (L - 6) + '" y="' + (Number(y) + 4) + '" text-anchor="end">' + short(max * f, kind) + '</text>';
+      if (f === 0) h += '<line class="ax" x1="' + L + '" x2="' + W + '" y1="' + y + '" y2="' + y + '"/>';
+    });
+    labels.forEach(function (lab, i) {
+      var gx = L + i * gw + (gw - bw * series.length) / 2;
+      series.forEach(function (s, j) {
+        var v = Number(s.data[i]) || 0, bh = v / max * (H - B - T);
+        h += '<rect class="' + s.cls + '" x="' + (gx + j * bw).toFixed(1) + '" y="' + (H - B - bh).toFixed(1) + '" width="' + (bw - 1.5).toFixed(1) +
+          '" height="' + Math.max(0, bh).toFixed(1) + '" rx="2" style="stroke:none"/>';
+      });
+      var tip = lab + ': ' + series.map(function (s) { return s.name + ' ' + fmtN(s.data[i], kind); }).join(', ');
+      h += '<rect class="hit" x="' + (L + i * gw).toFixed(1) + '" y="0" width="' + gw.toFixed(1) + '" height="' + H + '" data-tip="' + esc(tip) + '"/>';
+      if (n <= 8 || i % Math.ceil(n / 7) === 0) h += '<text x="' + (L + i * gw + gw / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(lab) + '</text>';
+    });
+    return (series.length > 1 ? legend(series) : '') + h + '</svg>';
+  }
+  function lines(series, labels, kind) {
+    var W = 340, H = 150, L = 34, B = 22, T = 8;
+    var max = niceMax(Math.max.apply(null, [0].concat.apply([], series.map(function (s) { return s.data.map(Number); }))));
+    var n = labels.length, step = (W - L - 8) / Math.max(1, n - 1);
+    var y = function (v) { return (T + (H - B - T) * (1 - (Number(v) || 0) / max)).toFixed(1); };
+    var h = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+    [0, 0.5, 1].forEach(function (f) {
+      var yy = (T + (H - B - T) * (1 - f)).toFixed(1);
+      h += '<text x="' + (L - 6) + '" y="' + (Number(yy) + 4) + '" text-anchor="end">' + short(max * f, kind) + '</text>';
+      if (f === 0) h += '<line class="ax" x1="' + L + '" x2="' + W + '" y1="' + yy + '" y2="' + yy + '"/>';
+    });
+    series.forEach(function (s) {
+      h += '<polyline class="ln ' + s.cls + '" points="' + s.data.map(function (v, i) { return (L + i * step).toFixed(1) + ',' + y(v); }).join(' ') + '"/>';
+      var li = s.data.length - 1;
+      h += '<circle class="' + s.cls + '" cx="' + (L + li * step).toFixed(1) + '" cy="' + y(s.data[li]) + '" r="3" style="stroke:none"/>';
+    });
+    labels.forEach(function (lab, i) {
+      var tip = lab + ': ' + series.map(function (s) { return s.name + ' ' + fmtN(s.data[i], kind); }).join(', ');
+      h += '<rect class="hit" x="' + (L + i * step - step / 2).toFixed(1) + '" y="0" width="' + step.toFixed(1) + '" height="' + H + '" data-tip="' + esc(tip) + '"/>';
+      if (n <= 8 || i % Math.ceil(n / 7) === 0) h += '<text x="' + (L + i * step).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(lab) + '</text>';
+    });
+    return legend(series) + h + '</svg>';
+  }
+  var tipEl = document.getElementById('tip');
+  function hideTip() { tipEl.style.display = 'none'; }
+  function showTip(el) {
+    var r = el.getBoundingClientRect(), a = app.getBoundingClientRect();
+    tipEl.textContent = el.getAttribute('data-tip');
+    tipEl.style.display = 'block';
+    var x = r.left + r.width / 2 - a.left, half = tipEl.offsetWidth / 2 + 8;
+    tipEl.style.left = Math.max(half, Math.min(a.width - half, x)) + 'px';
+    tipEl.style.top = (r.top - a.top + 18) + 'px';
+  }
+
+  // ---------------------------------------------------------------- Tell my OS
+  var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function tellBox() {
+    return '<div class="group pad tell"><textarea id="said" rows="2" placeholder="Tell my OS. For example: dinner at 9 tonight, or Sharma Cafe replied, move to demo, call Friday 4pm"></textarea>' +
+      '<div class="hint">Tap the box, then the mic on your keyboard to speak. Nothing is saved until you confirm.' +
+      (state.layout !== 'phone' ? ' Press ⌘K or / to jump here.' : '') + '</div>' +
+      '<div class="btns"><button type="button" class="btn primary" data-act="tell">Check</button>' +
+      (Speech ? '<button type="button" class="btn" data-act="listen">' + icon('mic', 'sm') + 'Speak</button>' : '') + '</div><div id="preview"></div></div>';
+  }
+  function previewForm(p) {
+    var kinds = (state.meta && state.meta.kinds) || ['Calendar', 'Task', 'Follow-up', 'Money', 'Lead note', 'CRM update'];
+    var crm = p.kind === 'CRM update';
+    var h = '<div class="preview"><div class="sum">' + esc(p.summary) + '</div><div class="tiny" style="margin-top:2px">Change anything, then confirm.</div>' +
+      '<label class="l">This is a</label><select id="pKind">' + kinds.map(function (k) { return opt(k, k, p.kind); }).join('') + '</select>';
+    if (crm) {
+      h += '<label class="l">Business</label><input type="text" id="pTitle" value="' + esc(p.title) + '" readonly>' +
+        '<label class="l">Move to stage</label><select id="pStage">' + opt('', 'Keep ' + (p.fromStage || 'as it is'), p.stage) +
+        (p.stages || []).map(function (s) { return opt(s, s, p.stage); }).join('') + '</select>' +
+        '<div class="two"><div><label class="l">Next step</label><input type="text" id="pNext" value="' + esc(p.nextAction) + '" placeholder="Call"></div>' +
+        '<div><label class="l">On</label><input type="date" id="pDate" value="' + esc(p.nextDate) + '"></div></div>' +
+        '<label class="l">At (optional)</label><input type="time" id="pStart" value="' + esc(p.start) + '">';
+    } else {
+      h += '<label class="l">Title</label><input type="text" id="pTitle" value="' + esc(p.title) + '">' +
+        '<div class="two"><div><label class="l">Date</label><input type="date" id="pDate" value="' + esc(p.date) + '"></div>' +
+        '<div class="pCal' + (p.kind === 'Calendar' ? '' : ' hide') + '"><label class="l">Start</label><input type="time" id="pStart" value="' + esc(p.start || '09:00') + '"></div></div>' +
+        '<div class="pCal' + (p.kind === 'Calendar' ? '' : ' hide') + '"><label class="l">Minutes</label><input type="number" id="pMin" min="5" max="720" value="' + esc(p.minutes || 30) + '"></div>' +
+        '<div class="pMoney' + (p.kind === 'Money' ? '' : ' hide') + '"><div class="two"><div><label class="l">Amount ₹</label><input type="number" id="pAmt" inputmode="decimal" value="' + esc(p.amount || '') + '"></div>' +
+        '<div><label class="l">Type</label><select id="pType">' + opt('Income', 'Income', p.type || 'Income') + opt('Expense', 'Expense', p.type) + '</select></div></div>' +
+        '<label class="l">Product</label><input type="text" id="pProd" value="' + esc(p.product || '') + '"></div>' +
+        (p.lead ? '<p class="tiny">Lead: ' + esc(p.lead) + ' (' + esc(p.campaign) + ')</p>' : '');
+    }
+    return h + '<div class="btns"><button type="button" class="btn primary" data-act="confirm">Confirm</button><button type="button" class="btn" data-act="cancelTell">Cancel</button></div></div>';
+  }
+  function focusTell() {
+    if (state.view !== 'today') go('today');
+    setTimeout(function () { var s = document.getElementById('said'); if (s) { s.focus(); s.scrollIntoView({ block: 'center' }); } }, 60);
+  }
+
+  // ---------------------------------------------------------------- Today
+  function taskRow(t, extra) {
+    return '<div class="cell"><input type="checkbox" data-act="done" data-row="' + t.row + '" data-task="' + esc(t.task) + '" aria-label="Done">' +
+      '<div class="grow"><div class="t">' + esc(t.task) + '</div><div>' +
+      (t.must ? '<span class="tag blue">Must-do</span>' : '') + (t.area ? '<span class="tag">' + esc(t.area) + '</span>' : '') +
+      (t.late ? '<span class="tag late">From ' + esc(niceDate(t.due)) + '</span>' : '') + (extra || '') + '</div></div></div>';
+  }
+  RENDER.today = function () {
+    var c = cached('apiCharts', []);
+    return draw('today', 'apiToday', [], function (d) {
+      if (d.lastSync) state.lastSync = d.lastSync;
+      stamp();
+      paintToday(d, c);
+    }).then(function () {
+      return read('apiCharts').then(function (ch) { c = ch; if (state.view === 'today' && !typing()) { var box = document.getElementById('todayCharts'); if (box) box.innerHTML = todayCharts(ch); } })
+        .catch(function () { /* the charts are extra; the day still shows */ });
+    });
+  };
+  function todayCharts(ch) {
+    if (!ch) return '';
+    return tiles(ch.tiles) + '<div class="group"><div class="rings">' + ring(ch.rings.tasks.done, ch.rings.tasks.total, 'Today\'s plan') +
+      ring(ch.rings.followups.done, ch.rings.followups.total, 'Follow-ups') +
+      ring(ch.rings.blocks.past, ch.rings.blocks.planned, 'Time blocks') + '</div></div>';
+  }
+  function paintToday(d, ch) {
+    var greet = (function () { var h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; })();
+    var h = head('Today', esc(d.label) + ' · ' + greet + (d.name ? ', ' + esc(d.name) : ''));
+    h += '<div id="todayCharts">' + todayCharts(ch) + '</div>';
+    var a = tellBox();
+    a += group('Must-dos', d.musts.length ? d.musts.map(function (t) { return taskRow(t); }).join('') : empty('No must-dos yet. Pick up to 3 on Tasks.'));
+    if (d.tasks.length) a += group('Other tasks due', d.tasks.map(function (t) { return taskRow(t); }).join(''));
+    a += group('Shipped today', '<div class="pad"><input type="text" id="shipped" placeholder="What did you finish today?" value="' + esc(d.shipped) +
+      '"><div class="btns"><button type="button" class="btn sm primary" data-act="shipped">Save</button></div></div>');
+    var b = group('Schedule', d.events.length ? d.events.map(function (e) {
+      return cell(esc(e.title), esc(e.start) + ' to ' + esc(e.end), e.plan ? '<span class="tag blue">Plan</span>' : '');
+    }).join('') : empty('Nothing on the calendar today.'));
+    b += group('DSA', (d.dsa.next ? '<div class="cell"><div class="grow"><div class="t">' + esc(d.dsa.next) + '</div><div class="t2">New problem</div></div>' +
+      '<button class="btn sm" type="button" data-act="dsa" data-kind="solved" data-p="' + esc(d.dsa.next) + '">Solved</button></div>' : empty('Add problems to the DSA tab in the sheet.')) +
+      d.dsa.revisits.slice(0, 6).map(function (p) {
+        return '<div class="cell"><div class="grow"><div class="t">' + esc(p) + '</div><div class="t2">Revisit</div></div><button class="btn sm" type="button" data-act="dsa" data-kind="revisit" data-p="' + esc(p) + '">Done</button></div>';
+      }).join(''));
+    if (d.jobs.length) {
+      b += group('Jobs to act on', d.jobs.map(function (j) {
+        var u = safeUrl(j.link);
+        return cell(esc(j.company), esc(j.action), u ? '<a class="btn sm" href="' + esc(u) + '" target="_blank" rel="noopener">Open</a>' : '');
+      }).join(''));
+    }
+    var cc = group('Deals to move', (d.deals || []).length ? d.deals.map(function (x) {
+      return cell(esc(x.name), esc(x.action) + (x.time ? ' at ' + esc(x.time) : '') + ' · ' + esc(x.stage),
+        x.late ? '<span class="tag late">Late</span>' : '', ' data-act="openDeal" data-id="' + esc(x.id) + '"');
+    }).join('') : empty('No deal has a step due today.'));
+    cc += group('Leads to act on', d.actions.length ? d.actions.map(function (x) {
+      return cell(esc(x.name), esc(x.action) + ' · ' + esc(x.campaign), x.late ? '<span class="tag late">Late</span>' : '',
+        ' data-act="goLeads" data-c="' + esc(x.campaign) + '"');
+    }).join('') : empty('No lead needs you today.'));
+    if (state.layout === 'desk') h += '<div class="cols"><div>' + a + '</div><div>' + b + '</div><div>' + cc + '</div></div>';
+    else if (state.layout === 'phone') h += a + cc + b;
+    else h += '<div class="cols c2"><div>' + a + b + '</div><div>' + cc + '</div></div>';
+    if (d.sheet && safeUrl(d.sheet)) h += '<p class="tiny" style="text-align:center;margin:18px 0"><a href="' + esc(d.sheet) + '" target="_blank" rel="noopener">Open the full sheet</a></p>';
+    var keep = document.getElementById('said'), said = keep ? keep.value : '';
+    view.innerHTML = h;
+    if (said) document.getElementById('said').value = said;
+  }
+
+  // ---------------------------------------------------------------- Tasks
+  RENDER.tasks = function () {
+    return draw('tasks', 'apiTasks', [], function (list) {
+      var meta = state.meta || { areas: ['SaaS', 'Job', 'Freelance', 'Platoria', 'Life'] };
+      var t = today();
+      var h = head('Tasks', list.length + ' open');
+      var ch = cached('apiCharts', []);
+      var add = group('New task', '<div class="pad"><input type="text" id="newTask" placeholder="What needs doing?">' +
+        '<div class="two"><div><label class="l">Area</label><select id="newArea">' + meta.areas.map(function (a) { return opt(a, a, 'Life'); }).join('') +
+        '</select></div><div><label class="l">Due</label><input type="date" id="newDue" value="' + t + '"></div></div>' +
+        '<label class="check"><input type="checkbox" id="newMust">Must-do</label>' +
+        '<div class="btns"><button type="button" class="btn primary" data-act="addTask">Add task</button></div></div>');
+      var groups = { late: [], today: [], later: [], none: [] };
+      list.forEach(function (x) {
+        x.late = x.due && x.due < t;
+        (x.late ? groups.late : x.due === t ? groups.today : x.due ? groups.later : groups.none).push(x);
+      });
+      function block(name, arr) {
+        return arr.length ? group(name, arr.map(function (x) {
+          return taskRow(x, (x.due && !x.late && x.due !== t ? '<span class="tag">' + esc(niceDate(x.due)) + '</span>' : '') +
+            (x.moved >= 2 ? '<span class="tag late">Moved ' + x.moved + ' times</span>' : ''));
+        }).join('')) : '';
+      }
+      var lists = block('Overdue', groups.late) + block('Today', groups.today) + block('Later', groups.later) + block('No date', groups.none) +
+        (list.length ? '' : group('', empty('No open tasks.')));
+      var chart = ch ? group('Planned and done, last 14 days', '<div class="pad">' + columns([{ name: 'Planned', cls: 's3', data: ch.work.dayPlanned },
+        { name: 'Done', cls: 's1', data: ch.work.dayDone }], ch.dayLabels) + '</div>') : '';
+      view.innerHTML = h + (state.layout === 'phone' ? add + lists + chart : '<div class="cols c2"><div>' + lists + '</div><div>' + add + chart + '</div></div>');
+    });
+  };
+
+  // ---------------------------------------------------------------- Week
+  RENDER.week = function () {
+    var ch = cached('apiCharts', []);
+    return draw('week', 'apiWeek', [], function (w) { paintWeek(w, ch); }).then(function () {
+      return read('apiCharts').then(function (c) { ch = c; var w = cached('apiWeek', []); if (state.view === 'week' && w) paintWeek(w, c); }).catch(function () { /* charts are extra */ });
+    });
+  };
+  function paintWeek(w, ch) {
+    function pair(a, b, label) { return { label: label, value: a, prev: null, note: b ? 'Target ' + b : '' }; }
+    var h = head('This week', esc(niceDate(w.from)) + ' to ' + esc(niceDate(w.to)));
+    h += tiles([
+      { label: 'Tasks done', value: w.tasks.done, prev: null, note: 'of ' + w.tasks.planned + ' planned', spark: ch ? ch.work.weekDone : null },
+      { label: 'Money in', value: w.money.in, prev: ch ? ch.money.weekIn[6] : null, kind: 'money', spark: ch ? ch.money.weekIn : null },
+      { label: 'Money out', value: w.money.out, prev: null, kind: 'money', note: 'Net this month ' + rupees(w.money.net), spark: ch ? ch.money.weekOut : null },
+      pair(w.targets.outreach[0], w.targets.outreach[1], 'Outreach sent'),
+      pair(w.targets.dsa[0], w.targets.dsa[1], 'DSA solved'),
+      pair(w.targets.visits[0], w.targets.visits[1], 'Visits')
+    ]);
+    var left = group('Leads by campaign', '<table class="tb"><tr><th>Campaign</th><th class="n">Found</th><th class="n">Sent</th><th class="n">Replied</th></tr>' +
+      w.campaigns.map(function (c) { return '<tr><td>' + esc(c.campaign) + '</td><td class="n">' + c.found + '</td><td class="n">' + c.contacted + '</td><td class="n">' + c.replied + '</td></tr>'; }).join('') +
+      '</table>' + (w.best ? '<div class="pad" style="padding-top:4px"><span class="muted">Best niche this week: </span><b>' + esc(w.best) + '</b></div>' : ''));
+    if (w.cities.length) left += group('New leads by city', '<div class="pad">' + hbars(w.cities.map(function (c) { return { name: c.name, value: c.found }; })) + '</div>');
+    left += group('Follow-ups overdue', w.overdue.length ? w.overdue.map(function (o) {
+      return cell(esc(o.name), esc(o.campaign) + ' · since ' + esc(niceDate(o.since)), '', ' data-act="goLeads" data-c="' + esc(o.campaign) + '"');
+    }).join('') : empty('None. Every follow-up is on time.'));
+    var right = '';
+    if (ch) {
+      right += group('Leads, last 8 weeks', '<div class="pad">' + lines([{ name: 'Found', cls: 's3', data: ch.leads.weekFound },
+        { name: 'Contacted', cls: 's1', data: ch.leads.weekContacted }, { name: 'Replied', cls: 's2', data: ch.leads.weekReplied }], ch.weekLabels) + '</div>');
+      right += group('Tasks planned and done', '<div class="pad">' + columns([{ name: 'Planned', cls: 's3', data: ch.work.weekPlanned },
+        { name: 'Done', cls: 's1', data: ch.work.weekDone }], ch.weekLabels) + '</div>');
+      right += group('Money in and out', '<div class="pad">' + columns([{ name: 'In', cls: 'sin', data: ch.money.weekIn },
+        { name: 'Out', cls: 'sout', data: ch.money.weekOut }], ch.weekLabels, 'money') + '</div>');
+    }
+    view.innerHTML = h + (state.layout === 'phone' ? left + right : '<div class="cols c2"><div>' + right + '</div><div>' + left + '</div></div>');
+  }
+
+  // ---------------------------------------------------------------- Money
+  RENDER.money = function () {
+    var ch = cached('apiCharts', []);
+    return draw('money', 'apiMoney', [], function (m) { paintMoney(m, ch); }).then(function () {
+      return read('apiCharts').then(function (c) { ch = c; var m = cached('apiMoney', []); if (state.view === 'money' && m && !typing()) paintMoney(m, c); }).catch(function () { /* charts are extra */ });
+    });
+  };
+  function paintMoney(m, ch) {
+    var h = head('Money', 'Net this month ' + rupees(m.net));
+    h += tiles([
+      { label: 'Income this week', value: m.weekIncome, prev: ch ? ch.money.weekIn[6] : null, kind: 'money', spark: ch ? ch.money.weekIn : null },
+      { label: 'Income this month', value: m.monthIncome, prev: null, kind: 'money', note: 'Last month ' + rupees(m.lastMonthIncome), spark: ch ? ch.money.monthIn : null },
+      { label: 'Spent this month', value: m.monthExpense, prev: null, kind: 'money', spark: ch ? ch.money.monthOut : null },
+      { label: 'Net this month', value: m.net, prev: null, kind: 'money' },
+      { label: 'Unpaid invoices', value: m.unpaid, prev: null, kind: 'money', note: m.overdue.length ? m.overdue.length + ' past due' : '' },
+      { label: 'Won in CRM this month', value: ch ? ch.crm.wonMonth : 0, prev: null, kind: 'money', spark: ch ? ch.crm.wonByMonth.map(function (x) { return x.value; }) : null }
+    ]);
+    var charts = '';
+    if (ch) {
+      var wk = state.moneyRange === 'week';
+      charts = group('Income and expenses', '<div class="pad"><div class="seg" role="tablist">' +
+        '<button type="button" data-act="moneyRange" data-r="week" class="' + (wk ? 'on' : '') + '">By week</button>' +
+        '<button type="button" data-act="moneyRange" data-r="month" class="' + (wk ? '' : 'on') + '">By month</button></div>' +
+        columns([{ name: 'In', cls: 'sin', data: wk ? ch.money.weekIn : ch.money.monthIn }, { name: 'Out', cls: 'sout', data: wk ? ch.money.weekOut : ch.money.monthOut }],
+          wk ? ch.weekLabels : ch.monthLabels, 'money') + '</div>');
+      charts += group('Income by product this month', '<div class="pad">' + hbars(ch.money.products, 'money', 'in') + '</div>');
+    }
+    var table = group('By product', m.products.length ? '<table class="tb"><tr><th>Product</th><th class="n">Week</th><th class="n">Month</th>' +
+      (state.layout === 'phone' ? '' : '<th class="n">Last month</th>') + '</tr>' + m.products.map(function (p) {
+        return '<tr><td>' + esc(p.name) + '</td><td class="n">' + rupees(p.week) + '</td><td class="n">' + rupees(p.month) + '</td>' +
+          (state.layout === 'phone' ? '' : '<td class="n">' + rupees(p.lastMonth) + '</td>') + '</tr>';
+      }).join('') + '</table>' : empty('No income logged yet.'));
+    if (m.overdue.length) table += group('Invoices past due', m.overdue.map(function (o) { return cell(esc(o.client), esc(o.project || ''), '<span class="val num">' + rupees(o.amount) + '</span>'); }).join(''));
+    var add = group('Add income or expense', '<div class="pad"><div class="seg" id="mTypeSeg"><button type="button" data-act="mType" data-t="Income" class="on">Income</button>' +
+      '<button type="button" data-act="mType" data-t="Expense">Expense</button></div><input type="hidden" id="mType" value="Income">' +
+      '<div class="two"><div><label class="l">Amount ₹</label><input type="number" id="mAmount" inputmode="decimal" min="0" step="any"></div>' +
+      '<div><label class="l">Date</label><input type="date" id="mDate" value="' + today() + '"></div></div>' +
+      '<label class="l">Product</label><select id="mProduct">' + m.productNames.map(function (p) { return opt(p, p, ''); }).join('') + '</select>' +
+      '<label class="l">Note</label><input type="text" id="mNote"><div class="btns"><button type="button" class="btn primary" data-act="addMoney">Add</button></div></div>');
+    var recent = m.recent.length ? group('Recent', m.recent.map(function (r) {
+      return cell(esc(r.product), esc(niceDate(r.date)) + (r.note ? ' · ' + esc(r.note) : ''),
+        '<span class="val num ' + (r.type === 'Expense' ? 'out' : 'in') + '">' + (r.type === 'Expense' ? '−' : '+') + rupees(r.amount) + '</span>');
+    }).join('')) : '';
+    view.innerHTML = h + (state.layout === 'phone' ? charts + add + table + recent :
+      '<div class="cols c2"><div>' + charts + table + '</div><div>' + add + recent + '</div></div>');
+  }
+
+  // ---------------------------------------------------------------- Leads
+  var CLOSED_OR_SENT = ['Contacted', 'Replied', 'Call booked', 'Demo booked', 'Proposal sent', 'Trial', 'Won', 'Lost', 'Not a fit'];
+  function loadCampaigns() {
+    var c = cached('apiCampaigns', []);
+    var p = read('apiCampaigns').then(function (x) { state.campaigns = x; return x; });
+    if (c) { state.campaigns = c; p.catch(function () { /* the cached list is shown */ }); return Promise.resolve(c); }
+    return p;
+  }
+  RENDER.leads = function () {
+    skeleton('Leads');
+    return loadCampaigns().then(function (cs) {
+      var leadCs = cs.filter(function (c) { return c.goesTo === 'Leads'; });
+      if (!leadCs.length) { view.innerHTML = head('Leads') + group('', empty('No lead campaigns yet. Add one in Find leads.')); return null; }
+      if (!state.campaign || !leadCs.some(function (c) { return c.name === state.campaign; })) state.campaign = leadCs[0].name;
+      var stages = ['Open', 'Due'].concat((state.meta && state.meta.stages) || []).concat(['All']);
+      var cur = leadCs.filter(function (c) { return c.name === state.campaign; })[0];
+      var h = head('Leads', esc(cur.total + ' in ' + cur.name));
+      h += '<div class="scrollx"><div class="chips">' + leadCs.map(function (c) {
+        return '<button type="button" data-act="pickCampaign" data-c="' + esc(c.name) + '" class="' + (c.name === state.campaign ? 'on' : '') + '">' +
+          esc(c.name) + ' · ' + c.total + '</button>';
+      }).join('') + '</div></div>';
+      h += '<div class="toolbar"><select id="stageFilter" aria-label="Which leads">' + stages.map(function (s) {
+        return opt(s, s === 'Open' ? 'All open leads' : s === 'Due' ? 'Due today' : s === 'All' ? 'Every lead' : s, state.stage);
+      }).join('') + '</select><button type="button" class="btn sm" data-act="runCampaign">Find leads now</button></div>';
+      if (cur && cur.needsPlace) h += group('', '<div class="pad">Set where to look for ' + esc(cur.name) + ' in Find leads.</div>');
+      var ch = cached('apiCharts', []);
+      if (ch && state.layout !== 'phone') {
+        h += group('', '<div class="pad">' + lines([{ name: 'Found', cls: 's3', data: ch.leads.dayFound }, { name: 'Contacted', cls: 's1', data: ch.leads.dayContacted }], ch.dayLabels) + '</div>');
+      }
+      view.innerHTML = h + '<div id="leadList" class="split"><div class="skel"></div></div>';
+      var c = cached('apiLeads', [state.campaign, state.stage]);
+      if (c) paintLeads(c);
+      return read('apiLeads', state.campaign, state.stage).then(function (list) { if (state.view === 'leads' && !(c && typing())) paintLeads(list); });
+    });
+  };
+  function leadMeta(l) {
+    return [l.Company && l.Company !== l.Name ? l.Company : '', l.Area, l['Distance km'] ? l['Distance km'] + ' km' : '', l.Stage].filter(function (x) { return x; }).join(' · ');
+  }
+  function paintLeads(list) {
+    state.leads = list;
+    var box = document.getElementById('leadList');
+    if (!box) return;
+    if (!list.length) { box.className = ''; box.innerHTML = group('', empty('No leads here yet. Tap Find leads now, or pick another filter.')); return; }
+    var wide = state.layout !== 'phone';
+    var sel = state.lead && list.filter(function (l) { return l.Key === state.lead; })[0];
+    if (wide && !sel) sel = list[0];
+    var rows = list.map(function (l) {
+      var late = l['Next date'] && l['Next date'] < today();
+      return '<div class="cell tap' + (wide && sel && sel.Key === l.Key ? ' sel' : '') + '" data-act="openLead" data-key="' + esc(l.Key) + '"><div class="grow"><div class="t trunc">' + esc(l.Name) + '</div>' +
+        '<div class="t2 trunc">' + esc(leadMeta(l)) + '</div></div>' + (late ? '<span class="tag late">Due</span>' : l['Deal ID'] ? '<span class="tag blue">In CRM</span>' : '') +
+        icon('chev', 'sm chev') + '</div>';
+    }).join('');
+    box.className = 'split';
+    box.innerHTML = '<div><div class="group">' + rows + '</div></div>' + (wide ? '<div class="pane" id="leadPane">' + (sel ? leadDetail(sel) : '') + '</div>' : '');
+    if (wide && sel) state.lead = sel.Key;
+  }
+  function leadDetail(l) {
+    var stages = (state.meta && state.meta.stages) || [];
+    var links = '';
+    if (l.Phone) links += '<a class="btn sm" href="tel:' + esc(String(l.Phone).replace(/[^\d+]/g, '')) + '">' + icon('phone', 'sm') + 'Call</a>';
+    if (safeUrl(l.Map)) links += '<a class="btn sm" href="' + esc(l.Map) + '" target="_blank" rel="noopener">Map</a>';
+    if (safeUrl(l.Link)) links += '<a class="btn sm" href="' + esc(l.Link) + '" target="_blank" rel="noopener">Open post</a>';
+    if (safeUrl(l.Website)) links += '<a class="btn sm" href="' + esc(l.Website) + '" target="_blank" rel="noopener">Website</a>';
+    var msg = l['Draft message'] || '';
+    var out = '';
+    if (msg) {
+      if (l.whatsapp) out += '<a class="btn sm primary" href="https://wa.me/' + esc(l.whatsapp) + '?text=' + esc(enc(msg)) + '" target="_blank" rel="noopener">' + icon('chat', 'sm') + 'WhatsApp</a>';
+      if (/@/.test(l.Email)) out += '<a class="btn sm" href="mailto:' + esc(l.Email) + '?subject=' + esc(enc('Quick idea for ' + (l.Company || l.Name))) + '&body=' + esc(enc(msg)) + '">' + icon('mail', 'sm') + 'Email</a>' +
+        '<button type="button" class="btn sm" data-act="gmailDraft">Gmail draft</button>';
+      if (CLOSED_OR_SENT.indexOf(l.Stage) < 0) out += '<button type="button" class="btn sm" data-act="markSent">Mark sent</button>';
+    } else if (/@/.test(l.Email)) links += '<a class="btn sm" href="mailto:' + esc(l.Email) + '">' + icon('mail', 'sm') + 'Email</a>';
+    var crm = l['Deal ID'] ? '<button type="button" class="btn sm" data-act="openDeal" data-id="' + esc(l['Deal ID']) + '">Open deal</button>'
+      : '<button type="button" class="btn sm" data-act="convertLead">Add to CRM</button>';
+    var info = [];
+    if (l.Phone || l.Email) info.push(esc([l.Phone, l.Email].filter(function (x) { return x; }).join(' · ')) + (l['Contact source'] ? ' <span class="tag">' + esc(l['Contact source']) + '</span>' : ''));
+    if (l.Need) info.push(esc(l.Need));
+    if (l.Fit || l.Source) info.push(esc([l.Fit ? 'Fit ' + l.Fit : '', l.Source].filter(function (x) { return x; }).join(' · ')));
+    return '<div class="lead" data-row="' + l.row + '" data-key="' + esc(l.Key) + '">' +
+      '<div class="group pad"><div style="font-size:22px;font-weight:700;line-height:1.2">' + esc(l.Name) + '</div>' +
+      '<div class="t2" style="margin-top:4px">' + esc(leadMeta(l)) + '</div>' +
+      info.map(function (x) { return '<div class="t2" style="margin-top:4px">' + x + '</div>'; }).join('') +
+      '<div class="btns">' + links + crm + '</div></div>' +
+      (msg ? group('Message to send', '<div class="pad"><div class="msg" style="margin-top:0">' + esc(msg) + '</div><div class="btns">' + out + '</div>' +
+        '<div class="tiny" style="margin-top:8px">Nothing is sent for you. You send it, then tap Mark sent.</div></div>') : '') +
+      group('Stage and next step', '<div class="pad"><label class="l" style="margin-top:0">Stage</label><select data-act="stage">' +
+        stages.map(function (s) { return opt(s, s, l.Stage); }).join('') + '</select>' +
+        '<div class="two"><div><label class="l">Next action</label><input type="text" class="na" value="' + esc(l['Next action']) + '"></div>' +
+        '<div><label class="l">Next date</label><input type="date" class="nd" value="' + esc(l['Next date']) + '"></div></div>' +
+        '<label class="l">Notes</label><textarea class="nt">' + esc(l.Notes) + '</textarea>' +
+        '<div class="btns"><button type="button" class="btn primary" data-act="saveLead">Save</button></div></div>') + '</div>';
+  }
+
+  // ---------------------------------------------------------------- Find leads (campaigns and cities)
+  RENDER.find = function () {
+    skeleton('Find leads');
+    return loadCampaigns().then(function (cs) {
+      var src = (state.meta && state.meta.sources) || [];
+      var regions = (state.meta && state.meta.regions) || ['My cities', 'All India', 'International', 'Lat/Lng'];
+      var help = { osm: 'Places near you (OpenStreetMap)', rss: 'RSS feeds you list', reddit: 'Reddit r/forhire [hiring] posts',
+        'hn-freelancer': 'Hacker News freelancer thread', 'hn-hiring': 'Hacker News who is hiring', remotive: 'Remotive remote jobs' };
+      var h = head('Find leads', 'Each campaign looks for leads on its own schedule.');
+      var list = group('Campaigns', cs.map(function (c) {
+        var stages = Object.keys(c.byStage).map(function (s) { return c.byStage[s] + ' ' + s.toLowerCase(); }).join(', ');
+        return '<div class="cell" style="align-items:flex-start"><div class="grow"><div class="t"><b>' + esc(c.name) + '</b> <span class="tag">' + esc(c.goesTo) + '</span></div>' +
+          '<div class="t2">' + esc(c.sources) + ' · ' + esc(c.schedule) + '</div>' + (stages ? '<div class="t2">' + esc(stages) + '</div>' : '') +
+          (c.needsPlace ? '<div class="t2 out">Pick where to look, or add Lat and Lng</div>' : '') +
+          '<select class="stageSel" style="margin-top:8px" data-act="region" data-name="' + esc(c.name) + '" aria-label="Where to look">' +
+          regions.map(function (r) { return opt(r, r === 'My cities' ? 'My cities' : r === 'Lat/Lng' ? 'One spot (Lat and Lng)' : r, c.region); }).join('') + '</select></div>' +
+          '<input type="checkbox" class="sw" data-act="campOn" data-row="' + c.row + '" data-name="' + esc(c.name) + '"' + (c.on ? ' checked' : '') + ' aria-label="On"></div>';
+      }).join(''));
+      var cities = group('My cities', '<div id="cityList"><div class="skel" style="height:60px;margin:0"></div></div>') +
+        '<p class="tiny" style="margin:-4px 16px 12px">Used when a campaign looks in My cities. A country with no city covers its biggest cities.</p>' +
+        group('Add a city', '<div class="pad"><div class="two"><div><label class="l" style="margin-top:0">City</label><input type="text" id="ctCity" placeholder="Udaipur"></div>' +
+        '<div><label class="l" style="margin-top:0">Area (optional)</label><input type="text" id="ctArea" placeholder="Fatehpura"></div></div>' +
+        '<div class="two"><div><label class="l">Country</label><input type="text" id="ctCountry" value="India"></div><div><label class="l">Radius km</label><input type="number" id="ctRad" min="1" max="25" placeholder="5"></div></div>' +
+        '<label class="l">Only for campaigns (optional)</label><input type="text" id="ctCamps" placeholder="Blank means every map campaign">' +
+        '<div class="btns"><button type="button" class="btn primary" data-act="addCity">Add city</button></div></div>');
+      var form = group('New campaign', '<div class="pad"><p class="tiny" style="margin:0 0 4px">One per product or niche.</p>' +
+        '<label class="l">Name</label><input type="text" id="cName" placeholder="Review booster">' +
+        '<label class="l">Who are you looking for?</label><textarea id="cDesc" placeholder="Cafes in Jaipur that want more Google reviews"></textarea>' +
+        '<label class="l">Keywords, comma separated</label><input type="text" id="cKw" placeholder="Blank uses the free AI, if you set it up">' +
+        '<label class="l">Sources</label>' + src.map(function (s) {
+          return '<label class="check"><input type="checkbox" class="cSrc" value="' + esc(s) + '">' + esc(help[s] || s) + '</label>';
+        }).join('') +
+        '<label class="l">Feed URLs for RSS, comma separated</label><input type="url" id="cFeeds" placeholder="https://">' +
+        '<div class="two"><div><label class="l">Lat</label><input type="number" id="cLat" step="any" inputmode="decimal"></div><div><label class="l">Lng</label><input type="number" id="cLng" step="any" inputmode="decimal"></div></div>' +
+        '<div class="two"><div><label class="l">Radius km</label><input type="number" id="cRad" value="5" min="1" max="50"></div><div><label class="l">Visits a day</label><input type="number" id="cPicks" value="0" min="0" max="20"></div></div>' +
+        '<div class="two"><div><label class="l">Schedule</label><select id="cSched">' + ['Twice daily', 'Daily', 'Weekly', 'Manual'].map(function (s) { return opt(s, s, 'Daily'); }).join('') +
+        '</select></div><div><label class="l">Results go to</label><select id="cGoes">' + opt('Leads', 'Leads', 'Leads') + opt('Jobs', 'Jobs', '') + '</select></div></div>' +
+        '<label class="l">Where to look, for map leads</label><select id="cRegion">' + regions.map(function (r) { return opt(r, r, 'My cities'); }).join('') + '</select>' +
+        '<label class="l">Your pitch, one or two sentences</label><textarea id="cPitch" placeholder="I built a tool that gets cafes more Google reviews from happy customers"></textarea>' +
+        '<label class="l">Offer, picks the message template</label><select id="cOffer">' + ['Website', 'Automation', 'Platoria'].map(function (s) { return opt(s, s, 'Website'); }).join('') + '</select>' +
+        '<div class="btns"><button type="button" class="btn primary" data-act="addCampaign">Add campaign</button></div></div>');
+      view.innerHTML = h + (state.layout === 'phone' ? list + cities + form : '<div class="cols c2"><div>' + list + cities + '</div><div>' + form + '</div></div>');
+      var c = cached('apiCities', []);
+      if (c) paintCities(c);
+      return read('apiCities').then(paintCities);
+    });
+  };
+  function paintCities(list) {
+    var box = document.getElementById('cityList');
+    if (!box) return;
+    box.innerHTML = list.length ? list.map(function (c) {
+      var name = c.city ? c.city + (c.area ? ' - ' + c.area : '') : 'All of ' + c.country;
+      return '<div class="cell"><input type="checkbox" class="sw" data-act="cityOn" data-row="' + c.row + '" data-city="' + esc(c.city) + '"' + (c.on ? ' checked' : '') + ' aria-label="On">' +
+        '<div class="grow"><div class="t">' + esc(name) + (c.country && c.country !== 'India' && c.city ? ', ' + esc(c.country) : '') + '</div>' +
+        '<div class="t2">' + (c.found ? c.found + ' leads' : 'Not searched yet') + (c.last ? ' · ' + esc(c.last) : '') + (c.campaigns ? ' · ' + esc(c.campaigns) : '') + '</div></div>' +
+        '<button type="button" class="link" data-act="removeCity" data-row="' + c.row + '" data-city="' + esc(c.city) + '">Remove</button></div>';
+    }).join('') : empty('No cities yet.');
+  }
+
+  // ---------------------------------------------------------------- Setup, Settings, More, Search
+  RENDER.setup = function () {
+    view.innerHTML = head('Connect', 'Paste the two things from the sheet menu: Life OS, then Make phone app key. They stay on this device.') +
+      group('', '<div class="pad"><label class="l" style="margin-top:0">Web app address</label><input type="url" id="sUrl" value="' + esc(store.get('lifeos_url')) +
+      '" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+      '<label class="l">Phone key</label><input type="text" id="sKey" value="' + esc(store.get('lifeos_key')) + '" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+      '<div class="btns"><button type="button" class="btn primary" data-act="saveSetup">Connect</button></div></div>');
+    return Promise.resolve();
+  };
+  RENDER.settings = function () {
+    var pick = store.get('lifeos_theme') || 'auto';
+    var h = head('Settings');
+    h += group('Appearance', '<div class="pad"><div class="seg" style="margin:0">' + ['auto', 'light', 'dark'].map(function (t) {
+      return '<button type="button" data-act="theme" data-t="' + t + '" class="' + (t === pick ? 'on' : '') + '">' + (t === 'auto' ? 'Auto' : t === 'light' ? 'Light' : 'Dark') + '</button>';
+    }).join('') + '</div><div class="tiny" style="margin-top:8px">Auto follows your device.</div></div>');
+    h += group('Sync', '<div class="cell"><div class="grow"><div class="t" id="syncText">' + esc(ago(state.lastSync)) + '</div>' +
+      '<div class="t2">Every device reads the same sheet. Sync now also checks your calendar for moved or deleted deal events.</div></div>' +
+      '<button type="button" class="btn sm" data-act="syncNow">Sync now</button></div>');
+    if (!inSheet) {
+      h += group('Connection', '<div class="cell tap" data-go="setup"><div class="grow"><div class="t">Web app and key</div><div class="t2 trunc">' +
+        esc(store.get('lifeos_url') ? 'Connected' : 'Not connected') + '</div></div>' + icon('chev', 'sm chev') + '</div>');
+    }
+    h += '<div id="pipeBox">' + group('Pipelines', '<div class="skel" style="height:80px;margin:0"></div>') + '</div>';
+    h += group('Export', '<div class="pad"><div class="tiny" style="margin:0 0 6px">Download a CSV file you can open in any spreadsheet.</div><div class="btns" style="margin-top:0">' +
+      ['deals', 'contacts', 'companies', 'projects', 'activity'].map(function (k) {
+        return '<button type="button" class="btn sm" data-act="exportCsv" data-k="' + k + '">' + k.charAt(0).toUpperCase() + k.slice(1) + '</button>';
+      }).join('') + '</div></div>');
+    view.innerHTML = h;
+    return loadCrm().then(function () { paintPipes(); });
+  };
+  function paintPipes() {
+    var box = document.getElementById('pipeBox');
+    if (!box || !state.crm) return;
+    box.innerHTML = group('Pipelines', state.crm.pipelines.map(function (p, i) {
+      return '<div class="pad pipe" style="border-bottom:.5px solid var(--sep)"><div class="two"><div><label class="l" style="margin-top:0">Name</label><input type="text" class="pName" value="' + esc(p.name) + '" readonly></div>' +
+        '<div style="flex:0 0 90px"><label class="l" style="margin-top:0">Currency</label><select class="pCur">' + opt('₹', '₹', p.currency) + opt('$', '$', p.currency) + '</select></div></div>' +
+        '<label class="l">Stages, in order, comma separated</label><input type="text" class="pStages" value="' + esc(p.stages.join(', ')) + '">' +
+        '<div class="btns"><button type="button" class="btn sm" data-act="savePipeline" data-i="' + i + '">Save</button></div></div>';
+    }).join('') + '<div class="pad pipe"><label class="l" style="margin-top:0">New pipeline</label><input type="text" class="pName" placeholder="Name">' +
+      '<label class="l">Stages</label><input type="text" class="pStages" placeholder="New, Contacted, Replied, Demo/Call, Proposal, Won, Lost">' +
+      '<input type="hidden" class="pCur" value="₹"><div class="btns"><button type="button" class="btn sm primary" data-act="savePipeline" data-i="new">Add pipeline</button></div></div>') +
+      '<p class="tiny" style="margin:-4px 16px 12px">Won and Lost are always the last two stages.</p>';
+  }
+  RENDER.more = function () {
+    view.innerHTML = head('More') + group('', ['tasks', 'week', 'find', 'search', 'settings'].map(function (v) {
+      return '<div class="cell tap" data-go="' + v + '"><span style="color:var(--blue)">' + icon(VIEWS[v].icon) + '</span><div class="grow"><div class="t">' + VIEWS[v].title + '</div></div>' + icon('chev', 'sm chev') + '</div>';
+    }).join('')) + '<p class="tiny" style="text-align:center;margin:18px 0">' + esc(ago(state.lastSync)) + '</p>';
+    return Promise.resolve();
+  };
+  var searchTimer = null;
+  RENDER.search = function () {
+    view.innerHTML = head('Search') + '<input type="search" id="q" placeholder="Deals, people, companies, leads, tasks" autocomplete="off" style="margin-bottom:14px">' +
+      '<div id="results">' + group('', empty('Type two letters or more.')) + '</div>';
+    setTimeout(function () { var q = document.getElementById('q'); if (q) q.focus(); }, 50);
+    return Promise.resolve();
+  };
+  function runSearch(q) {
+    var box = document.getElementById('results');
+    if (!box) return;
+    if (q.trim().length < 2) { box.innerHTML = group('', empty('Type two letters or more.')); return; }
+    call('apiSearch', q).then(function (rs) {
+      if (!document.getElementById('results') || val('q') !== q) return;
+      if (!rs.length) { box.innerHTML = group('', empty('Nothing matches "' + q + '".')); return; }
+      var names = { deal: 'Deals', company: 'Companies', contact: 'People', project: 'Projects', lead: 'Leads', task: 'Tasks' };
+      box.innerHTML = Object.keys(names).map(function (k) {
+        var hits = rs.filter(function (r) { return r.kind === k; });
+        return hits.length ? group(names[k], hits.map(function (r) {
+          return cell(esc(r.title), esc(r.sub), '', ' data-act="openHit" data-kind="' + k + '" data-id="' + esc(r.id) + '" data-c="' + esc(r.campaign || '') + '"');
+        }).join('')) : '';
+      }).join('');
+    }).catch(fail);
+  }
+
+  // ---------------------------------------------------------------- CRM
+  function loadCrm(fresh) {
+    var c = !fresh && cached('apiCrm', []);
+    if (c && state.crm) return Promise.resolve(state.crm);
+    if (c) { state.crm = c; read('apiCrm').then(function (d) { state.crm = d; state.lastSync = d.lastSync || state.lastSync; stamp(); }).catch(function () { /* cached copy shown */ }); return Promise.resolve(c); }
+    return read('apiCrm').then(function (d) { state.crm = d; state.lastSync = d.lastSync || state.lastSync; stamp(); return d; });
+  }
+  function pipeOf(name) { return (state.crm.pipelines.filter(function (p) { return p.name === name; })[0]) || state.crm.pipelines[0]; }
+  function dealsShown() {
+    var f = state.filter, t = f.text.toLowerCase();
+    return state.crm.deals.filter(function (d) {
+      if (state.crmTab === 'pipeline' && state.layout !== 'phone' && d.Pipeline !== state.pipeline) return false;
+      if (state.layout === 'phone' && state.pipeline && d.Pipeline !== state.pipeline) return false;
+      if (f.status !== 'All' && state.layout === 'phone' && d.Status !== f.status) return false;
+      if (f.tag && (', ' + d.Tags + ',').indexOf(', ' + f.tag + ',') < 0) return false;
+      if (f.product && d.Product !== f.product) return false;
+      if (f.stage && d.Stage !== f.stage) return false;
+      if (t && [d.Title, d.Company, d.Contact, d.Notes, d.Tags].join(' ').toLowerCase().indexOf(t) < 0) return false;
+      return true;
+    });
+  }
+  RENDER.crm = function () {
+    skeleton('CRM');
+    return loadCrm().then(paintCrm);
+  };
+  function paintCrm() {
+    var c = state.crm;
+    if (!c.pipelines.length) { view.innerHTML = head('CRM') + group('', empty('Run Life OS, then Set up in the sheet once to make the CRM tabs.')); return; }
+    if (!state.pipeline || !c.pipelines.some(function (p) { return p.name === state.pipeline; })) state.pipeline = c.pipelines[0].name;
+    var tabs = [['pipeline', 'Deals'], ['contacts', 'People'], ['companies', 'Companies'], ['projects', 'Projects'], ['reports', 'Reports']];
+    var open = c.deals.filter(function (d) { return d.Status === 'Open'; });
+    var h = head('CRM', open.length + ' open deals worth ' + rupees(c.report.openValue));
+    h += '<div class="seg">' + tabs.map(function (t) { return '<button type="button" data-act="crmTab" data-t="' + t[0] + '" class="' + (state.crmTab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var body = state.crmTab === 'pipeline' ? crmDeals() : state.crmTab === 'contacts' ? crmPeople('contacts') : state.crmTab === 'companies' ? crmPeople('companies')
+      : state.crmTab === 'projects' ? crmProjects() : crmReports();
+    view.innerHTML = h + body;
+  }
+  function dealSub(d) {
+    return [d.Company && d.Company !== d.Title ? d.Company : '', d.value ? amount(d.value, d.Currency) : '', d.Product,
+      d['Next date'] ? (d['Next action'] || 'Next') + ' ' + niceDate(d['Next date']) : ''].filter(function (x) { return x; }).join(' · ');
+  }
+  function crmToolbar() {
+    var c = state.crm, f = state.filter;
+    return '<div class="toolbar"><select data-act="pickPipeline" aria-label="Pipeline">' + c.pipelines.map(function (p) { return opt(p.name, p.name, state.pipeline); }).join('') + '</select>' +
+      (state.layout === 'phone' ? '<select data-act="pickStatus" aria-label="Status">' + ['Open', 'Won', 'Lost', 'All'].map(function (s) { return opt(s, s === 'All' ? 'All deals' : s, f.status); }).join('') + '</select>' : '') +
+      '<select data-act="applyView" aria-label="Saved view">' + opt('', 'All deals', f.view) + c.views.map(function (v) { return opt(v.Name, v.Name, f.view); }).join('') + '</select>' +
+      '<input type="search" id="dealFilter" placeholder="Filter" value="' + esc(f.text) + '">' +
+      '<button type="button" class="btn sm primary" data-act="newDeal">' + icon('plus', 'sm') + 'Deal</button></div>' +
+      ((f.tag || f.product || f.stage || f.text) ? '<div class="tiny" style="margin:-4px 4px 10px">Filtered' + [f.stage, f.tag, f.product].filter(function (x) { return x; }).map(function (x) { return ' · ' + esc(x); }).join('') +
+        ' <button type="button" class="link" data-act="clearFilter">Clear</button> <button type="button" class="link" data-act="saveView">Save as view</button>' +
+        (f.view ? ' <button type="button" class="link" data-act="deleteView">Delete view</button>' : '') + '</div>' : '');
+  }
+  function crmDeals() {
+    var list = dealsShown();
+    var p = pipeOf(state.pipeline);
+    if (state.layout === 'phone') {
+      var groups = p.stages.map(function (s) { return { stage: s, deals: list.filter(function (d) { return d.Stage === s; }) }; }).filter(function (g) { return g.deals.length; });
+      return crmToolbar() + (groups.length ? groups.map(function (g) {
+        var sum = g.deals.reduce(function (a, d) { return a + (d.inr || 0); }, 0);
+        return '<h3>' + esc(g.stage) + ' · ' + g.deals.length + (sum ? ' · ' + rupees(sum) : '') + '</h3><div class="group">' + g.deals.map(function (d) {
+          return '<div class="cell"><div class="grow tap" data-act="openDeal" data-id="' + esc(d.ID) + '" style="cursor:pointer"><div class="t trunc">' + esc(d.Title) + '</div><div class="t2 trunc">' + esc(dealSub(d)) + '</div></div>' +
+            '<select class="stageSel" data-act="dealStage" data-id="' + esc(d.ID) + '" aria-label="Stage">' + pipeOf(d.Pipeline).stages.map(function (s) { return opt(s, s, d.Stage); }).join('') + '</select></div>';
+        }).join('') + '</div>';
+      }).join('') : group('', empty('No deals here. Tap + Deal, or add a lead to the CRM.')));
+    }
+    return crmToolbar() + '<div class="board" id="board">' + p.stages.map(function (s) {
+      var ds = list.filter(function (d) { return d.Stage === s; });
+      var sum = ds.reduce(function (a, d) { return a + (d.inr || 0); }, 0);
+      return '<div class="col" data-stage="' + esc(s) + '"><div class="colh">' + esc(s) + '<span>' + ds.length + (sum ? ' · ' + short(sum, 'money') : '') + '</span></div>' +
+        ds.map(function (d) {
+          var late = d['Next date'] && d['Next date'] < today() && d.Status === 'Open';
+          return '<div class="dcard" data-id="' + esc(d.ID) + '" data-act="openDeal"><div class="t trunc">' + esc(d.Title) + '</div>' +
+            '<div class="t2">' + esc([d.value ? amount(d.value, d.Currency) : '', d.Product].filter(function (x) { return x; }).join(' · ')) + '</div>' +
+            (d['Next date'] ? '<div class="t2"><span class="tag' + (late ? ' late' : '') + '">' + esc((d['Next action'] || 'Next') + ' ' + niceDate(d['Next date'])) + '</span></div>' : '') + '</div>';
+        }).join('') + '</div>';
+    }).join('') + '</div><p class="tiny" style="margin:0 4px">' + (state.layout === 'desk' ? 'Drag a card to move it to another stage.' : 'Touch and hold a card, then drag it to another stage.') + '</p>';
+  }
+  function crmPeople(kind) {
+    var c = state.crm, t = state.filter.text.toLowerCase();
+    var rows = (kind === 'contacts' ? c.contacts : c.companies).filter(function (r) { return !t || JSON.stringify(r).toLowerCase().indexOf(t) >= 0; })
+      .sort(function (a, b) { return String(a.Name).localeCompare(String(b.Name)); });
+    var one = kind === 'contacts' ? 'contact' : 'company';
+    return '<div class="toolbar"><input type="search" id="dealFilter" placeholder="Filter ' + (kind === 'contacts' ? 'people' : 'companies') + '" value="' + esc(state.filter.text) + '">' +
+      '<button type="button" class="btn sm primary" data-act="new' + (kind === 'contacts' ? 'Contact' : 'Company') + '">' + icon('plus', 'sm') + 'New</button>' +
+      '<label class="btn sm" style="position:relative;overflow:hidden">Import CSV<input type="file" accept=".csv,text/csv" data-act="importCsv" data-k="' + kind + '" style="position:absolute;inset:0;opacity:0"></label></div>' +
+      group('', rows.length ? rows.slice(0, 400).map(function (r) {
+        var sub = kind === 'contacts' ? [r.Role, r.Company, r.Phone || r.Email].filter(function (x) { return x; }).join(' · ') : [r.Industry, r.City, r.Phone].filter(function (x) { return x; }).join(' · ');
+        var n = c.deals.filter(function (d) { return d[kind === 'contacts' ? 'Contact ID' : 'Company ID'] === r.ID && d.Status === 'Open'; }).length;
+        return cell(esc(r.Name), esc(sub), n ? '<span class="tag blue">' + n + ' open</span>' : '', ' data-act="open' + (one === 'contact' ? 'Contact' : 'Company') + '" data-id="' + esc(r.ID) + '"');
+      }).join('') : empty(kind === 'contacts' ? 'No people yet. They are added when you add a lead to the CRM.' : 'No companies yet.'));
+  }
+  function crmProjects() {
+    var c = state.crm;
+    var order = c.projectStatus;
+    var h = '<div class="toolbar"><button type="button" class="btn sm primary" data-act="newProject">' + icon('plus', 'sm') + 'Project</button></div>';
+    var any = false;
+    order.forEach(function (s) {
+      var ps = c.projects.filter(function (p) { return p.Status === s; });
+      if (!ps.length) return;
+      any = true;
+      h += '<h3>' + esc(s) + ' · ' + ps.length + '</h3><div class="group">' + ps.map(function (p) {
+        return cell(esc(p.Title), esc([p.Client, p.Value ? amount(p.Value, p.Currency) : '', p.Due ? 'Due ' + niceDate(p.Due) : ''].filter(function (x) { return x; }).join(' · ')), '',
+          ' data-act="openProject" data-id="' + esc(p.ID) + '"');
+      }).join('') + '</div>';
+    });
+    return h + (any ? '' : group('', empty('No freelance projects yet. Winning a deal in the Freelance pipeline makes one.')));
+  }
+  function crmReports() {
+    var r = state.crm.report;
+    var ps = r.byStage.filter(function (x) { return x.pipeline === state.pipeline; })[0] || r.byStage[0];
+    var h = tiles([
+      { label: 'Open pipeline', value: r.openValue, prev: null, kind: 'money' },
+      { label: 'Won this month', value: r.wonMonth, prev: null, kind: 'money', spark: r.wonByMonth.map(function (x) { return x.value; }) },
+      { label: 'Win rate', value: r.winRate, prev: null, note: r.won + ' won, ' + r.lost + ' lost' }
+    ]).replace('<div class="v">' + r.winRate + '</div>', '<div class="v">' + r.winRate + '%</div>');
+    var a = group('Pipeline by stage', '<div class="pad"><select data-act="pickPipeline" style="margin-bottom:8px">' + state.crm.pipelines.map(function (p) { return opt(p.name, p.name, state.pipeline); }).join('') + '</select>' +
+      (ps ? hbars(ps.stages.filter(function (s) { return !/^(won|lost)/i.test(s.stage); }).map(function (s) { return { name: s.stage, value: s.value || s.count, extra: s.count + (s.count === 1 ? ' deal' : ' deals') }; }), ps.stages.some(function (s) { return s.value; }) ? 'money' : '') : empty('No deals yet.')) + '</div>');
+    var b = group('Deals by product', '<div class="pad">' + hbars(r.byProduct.map(function (p) { return { name: p.product, value: p.open + p.won, extra: p.count + (p.count === 1 ? ' deal' : ' deals') }; }), 'money') + '</div>');
+    var cc = group('Won by month', '<div class="pad">' + columns([{ name: 'Won', cls: 'sin', data: r.wonByMonth.map(function (x) { return x.value; }) }], r.wonByMonth.map(function (x) { return x.label; }), 'money') + '</div>');
+    return h + (state.layout === 'phone' ? a + cc + b : '<div class="cols c2"><div>' + a + '</div><div>' + cc + b + '</div></div>');
+  }
+
+  // ---------------------------------------------------------------- the sheet that opens a record
+  var sheetWrap = document.getElementById('sheetWrap');
+  function openSheet(title, body) {
+    document.getElementById('sheetTitle').textContent = title;
+    document.getElementById('sheetBody').innerHTML = body;
+    document.getElementById('sheetBody').scrollTop = 0;
+    sheetWrap.className = 'open';
+  }
+  function closeSheet() { sheetWrap.className = ''; document.getElementById('sheetBody').innerHTML = ''; }
+  function field(label, id, value, type, extra) {
+    return '<label class="l">' + label + '</label><input type="' + (type || 'text') + '" id="' + id + '" value="' + esc(value) + '"' + (extra || '') + '>';
+  }
+  function timelineBox(kind, id) {
+    return group('Activity', '<div class="pad"><div class="two"><div style="flex:0 0 120px"><select id="aType">' + state.crm.types.filter(function (t) { return t !== 'System'; }).map(function (t) { return opt(t, t, 'Note'); }).join('') + '</select></div>' +
+      '<div><input type="text" id="aText" placeholder="What happened?"></div></div>' +
+      '<div class="btns"><button type="button" class="btn sm" data-act="addActivity" data-kind="' + kind + '" data-id="' + esc(id) + '">Add to timeline</button></div>' +
+      '<div class="tl" id="timeline"><div class="tiny">Loading…</div></div></div>');
+  }
+  function loadTimeline(kind, id) {
+    call('apiTimeline', kind, id).then(function (list) {
+      var box = document.getElementById('timeline');
+      if (!box) return;
+      box.innerHTML = list.length ? list.map(function (a) {
+        return '<div class="e' + (a.type === 'System' ? ' sys' : '') + '"><div class="t" style="font-size:15px">' + esc(a.text) + '</div><div class="tiny">' + esc(a.type) + ' · ' + esc(a.when) + '</div></div>';
+      }).join('') : '<div class="tiny">Nothing yet.</div>';
+    }).catch(function () { var box = document.getElementById('timeline'); if (box) box.innerHTML = '<div class="tiny">Could not load the timeline.</div>'; });
+  }
+  function dealSheet(d) {
+    var c = state.crm;
+    var isNew = !d;
+    d = d || { Pipeline: state.pipeline, Stage: pipeOf(state.pipeline).stages[0], Currency: pipeOf(state.pipeline).currency };
+    var p = pipeOf(d.Pipeline);
+    var ct = d['Contact ID'] && c.contacts.filter(function (x) { return x.ID === d['Contact ID']; })[0];
+    var quick = '';
+    if (ct && ct.Phone) quick += '<a class="btn sm" href="tel:' + esc(String(ct.Phone).replace(/[^\d+]/g, '')) + '">' + icon('phone', 'sm') + 'Call</a>';
+    if (ct && /@/.test(ct.Email)) quick += '<a class="btn sm" href="mailto:' + esc(ct.Email) + '">' + icon('mail', 'sm') + 'Email</a>';
+    var h = (quick ? '<div class="btns" style="margin:0 0 12px">' + quick + '</div>' : '') +
+      '<div class="group pad" id="dealForm" data-id="' + esc(d.ID || '') + '" data-updated="' + esc(d.updated || '') + '">' +
+      field('Deal name', 'dTitle', d.Title).replace('<label class="l">', '<label class="l" style="margin-top:0">') +
+      '<div class="two"><div>' + field('Company', 'dCompany', d.Company) + '</div><div>' + field('Contact', 'dContact', d.Contact) + '</div></div>' +
+      '<div class="two"><div><label class="l">Pipeline</label><select id="dPipe" data-act="dealPipe">' + c.pipelines.map(function (x) { return opt(x.name, x.name, d.Pipeline); }).join('') + '</select></div>' +
+      '<div><label class="l">Stage</label><select id="dStage">' + p.stages.map(function (s) { return opt(s, s, d.Stage); }).join('') + '</select></div></div>' +
+      '<div class="two"><div>' + field('Value', 'dValue', d.Value, 'number', ' inputmode="decimal" min="0" step="any"') + '</div>' +
+      '<div style="flex:0 0 80px"><label class="l">In</label><select id="dCur">' + opt('₹', '₹', d.Currency || '₹') + opt('$', '$', d.Currency) + '</select></div></div>' +
+      field('Product', 'dProduct', d.Product, 'text', ' list="prodList"') + '<datalist id="prodList">' + c.products.map(function (x) { return opt(x, x, ''); }).join('') + '</datalist>' +
+      '<div class="two"><div>' + field('Next step', 'dNext', d['Next action'], 'text', ' placeholder="Call"') + '</div><div>' + field('On', 'dNextDate', d['Next date'], 'date') + '</div></div>' +
+      '<div class="two"><div>' + field('At (optional)', 'dNextTime', d['Next time'], 'time') + '</div><div>' + field('Expected close', 'dClose', d['Expected close'], 'date') + '</div></div>' +
+      field('Tags, comma separated', 'dTags', d.Tags, 'text', ' list="tagList"') + '<datalist id="tagList">' + c.tags.map(function (x) { return opt(x, x, ''); }).join('') + '</datalist>' +
+      '<label class="l">Custom fields, one per line as Name: value</label><textarea id="dCustom" rows="2">' + esc(String(d['Custom fields'] || '').replace(/; /g, '\n')) + '</textarea>' +
+      '<label class="l">Notes</label><textarea id="dNotes">' + esc(d.Notes) + '</textarea>' +
+      '<div class="btns"><button type="button" class="btn primary" data-act="saveDeal">Save</button>' + (isNew ? '' : '<button type="button" class="btn danger" data-act="deleteDeal">Delete</button>') + '</div>' +
+      (c.automation ? '' : '<div class="tiny" style="margin-top:8px">The next step goes on your calendar once you turn on automation in the sheet.</div>') + '</div>';
+    if (!isNew) h += timelineBox('deal', d.ID);
+    openSheet(isNew ? 'New deal' : d.Title, h);
+    if (!isNew) loadTimeline('deal', d.ID);
+  }
+  function personSheet(kind, r) {
+    var c = state.crm, isNew = !r;
+    r = r || {};
+    var contact = kind === 'contact';
+    var h = '<div class="group pad" id="personForm" data-kind="' + kind + '" data-id="' + esc(r.ID || '') + '" data-updated="' + esc(r.updated || '') + '">' +
+      field('Name', 'pName', r.Name).replace('<label class="l">', '<label class="l" style="margin-top:0">') +
+      (contact ? '<div class="two"><div>' + field('Company', 'pCompany', r.Company) + '</div><div>' + field('Role', 'pRole', r.Role) + '</div></div>'
+        : '<div class="two"><div>' + field('Industry', 'pIndustry', r.Industry) + '</div><div>' + field('Website', 'pWebsite', r.Website, 'url') + '</div></div>') +
+      '<div class="two"><div>' + field('Phone', 'pPhone', r.Phone, 'tel') + '</div><div>' + field('Email', 'pEmail', r.Email, 'email') + '</div></div>' +
+      field('City', 'pCity', r.City) + field('Tags', 'pTags', r.Tags) +
+      '<label class="l">Custom fields, one per line as Name: value</label><textarea id="pCustom" rows="2">' + esc(String(r['Custom fields'] || '').replace(/; /g, '\n')) + '</textarea>' +
+      '<label class="l">Notes</label><textarea id="pNotes">' + esc(r.Notes) + '</textarea>' +
+      '<div class="btns"><button type="button" class="btn primary" data-act="savePerson">Save</button>' +
+      (!isNew && r.Phone ? '<a class="btn" href="tel:' + esc(String(r.Phone).replace(/[^\d+]/g, '')) + '">' + icon('phone', 'sm') + 'Call</a>' : '') +
+      (!isNew && /@/.test(r.Email || '') ? '<a class="btn" href="mailto:' + esc(r.Email) + '">' + icon('mail', 'sm') + 'Email</a>' : '') + '</div></div>';
+    if (!isNew) {
+      var ds = c.deals.filter(function (d) { return d[contact ? 'Contact ID' : 'Company ID'] === r.ID; });
+      h += group('Deals', ds.length ? ds.map(function (d) { return cell(esc(d.Title), esc(d.Pipeline + ' · ' + d.Stage), '', ' data-act="openDeal" data-id="' + esc(d.ID) + '"'); }).join('') : empty('No deals yet.'));
+      if (!contact) {
+        var people = c.contacts.filter(function (x) { return x['Company ID'] === r.ID; });
+        if (people.length) h += group('People', people.map(function (x) { return cell(esc(x.Name), esc(x.Role || x.Phone || ''), '', ' data-act="openContact" data-id="' + esc(x.ID) + '"'); }).join(''));
+      }
+      h += timelineBox(kind, r.ID);
+    }
+    openSheet(isNew ? (contact ? 'New person' : 'New company') : r.Name, h);
+    if (!isNew) loadTimeline(kind, r.ID);
+  }
+  function projectSheet(p) {
+    var c = state.crm, isNew = !p;
+    p = p || { Status: 'Active', Currency: '₹' };
+    openSheet(isNew ? 'New project' : p.Title, '<div class="group pad" id="projForm" data-id="' + esc(p.ID || '') + '" data-updated="' + esc(p.updated || '') + '">' +
+      field('Title', 'jTitle', p.Title).replace('<label class="l">', '<label class="l" style="margin-top:0">') + field('Client', 'jClient', p.Client) +
+      '<div class="two"><div>' + field('Value', 'jValue', p.Value, 'number', ' inputmode="decimal" min="0" step="any"') + '</div>' +
+      '<div style="flex:0 0 80px"><label class="l">In</label><select id="jCur">' + opt('₹', '₹', p.Currency) + opt('$', '$', p.Currency) + '</select></div></div>' +
+      '<label class="l">Status</label><select id="jStatus">' + c.projectStatus.map(function (s) { return opt(s, s, p.Status); }).join('') + '</select>' +
+      '<div class="two"><div>' + field('Start', 'jStart', p.Start, 'date') + '</div><div>' + field('Due', 'jDue', p.Due, 'date') + '</div></div>' +
+      '<label class="l">Notes</label><textarea id="jNotes">' + esc(p.Notes) + '</textarea>' +
+      '<div class="tiny" style="margin-top:8px">Set Invoiced to add the invoice to Money. Set Paid when the money arrives.</div>' +
+      '<div class="btns"><button type="button" class="btn primary" data-act="saveProject">Save</button></div></div>');
+  }
+  function findRec(list, id) { return list.filter(function (x) { return x.ID === id; })[0]; }
+  function openRecord(kind, id) {
+    return loadCrm().then(function (c) {
+      var r = findRec(kind === 'deal' ? c.deals : kind === 'contact' ? c.contacts : kind === 'company' ? c.companies : c.projects, id);
+      if (!r) return loadCrm(true).then(function (c2) {
+        var r2 = findRec(kind === 'deal' ? c2.deals : kind === 'contact' ? c2.contacts : kind === 'company' ? c2.companies : c2.projects, id);
+        if (!r2) throw new Error('That record is no longer in the sheet.');
+        show(kind, r2);
+      });
+      show(kind, r);
+    });
+    function show(k, r) { if (k === 'deal') dealSheet(r); else if (k === 'project') projectSheet(r); else personSheet(k, r); }
+  }
+  // After a CRM write, keep the newest copy in memory and redraw what is on screen.
+  function crmChanged(fresh) {
+    dropCache();
+    return read('apiCrm').then(function (d) { state.crm = d; if (state.view === 'crm') paintCrm(); else if (state.view !== 'today' || !typing()) refresh(); return fresh; });
+  }
+
+  // ---------------------------------------------------------------- taps
+  function customOut(id) { return val(id).split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s; }).join('; '); }
+  function syncNow(b) {
+    toast('Syncing…');
+    return write('apiSync').then(function (r) {
+      state.lastSync = (r && r.at) || Date.now(); stamp();
+      state.crm = null;
+      toast('Synced. Every device now shows the same data.');
+      refresh();
+      if (b) b.disabled = false;
+    });
+  }
+  function download(name, text) {
+    var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.parentNode.removeChild(a); }, 1500);
+  }
+  var suppressClick = false;
+  document.addEventListener('click', function (ev) {
+    if (suppressClick) { suppressClick = false; ev.preventDefault(); return; }
+    if (!closest(ev.target, '[data-tip]')) hideTip();
+    var tip = closest(ev.target, '[data-tip]');
+    if (tip) { showTip(tip); return; }
+    var g = closest(ev.target, '[data-go]');
+    if (g) { closeSheet(); go(g.getAttribute('data-go')); return; }
+    if (closest(ev.target, '#shade') || closest(ev.target, '#sheetClose')) { closeSheet(); return; }
+    if (closest(ev.target, '#backBtn')) { go('more'); return; }
+    if (closest(ev.target, '#searchBtn')) { go('search'); return; }
+    if (closest(ev.target, '#syncBtn')) { syncNow().catch(fail); return; }
+    if (closest(ev.target, '#sideBtn')) { html.className = /\bsideOpen\b/.test(html.className) ? html.className.replace(/\bsideOpen\b/, '').trim() : (html.className + ' sideOpen').trim(); return; }
+    var b = closest(ev.target, '[data-act]');
+    if (!b) return;
+    var act = b.getAttribute('data-act');
+    if (b.tagName === 'SELECT' || b.tagName === 'INPUT' && b.type !== 'button') return; // handled on change
+    if (b.tagName === 'BUTTON') b.disabled = true;
+    var p = null;
+    var leadBox = closest(b, '.lead');
+    if (act === 'goLeads') { state.campaign = b.getAttribute('data-c'); state.stage = 'Due'; state.lead = null; go('leads'); return; }
+    if (act === 'pickCampaign') { state.campaign = b.getAttribute('data-c'); state.lead = null; go('leads', true); return; }
+    if (act === 'openLead') {
+      var key = b.getAttribute('data-key');
+      var l = state.leads.filter(function (x) { return x.Key === key; })[0];
+      state.lead = key;
+      if (!l) return;
+      if (state.layout === 'phone') openSheet(l.Name, leadDetail(l));
+      else { document.getElementById('leadPane').innerHTML = leadDetail(l); var cs = document.querySelectorAll('#leadList .cell'); for (var i = 0; i < cs.length; i++) cs[i].className = 'cell tap' + (cs[i].getAttribute('data-key') === key ? ' sel' : ''); }
+      return;
+    }
+    if (act === 'moneyRange') { state.moneyRange = b.getAttribute('data-r'); refresh(); return; }
+    if (act === 'mType') {
+      document.getElementById('mType').value = b.getAttribute('data-t');
+      var sb = document.querySelectorAll('#mTypeSeg button');
+      for (var j = 0; j < sb.length; j++) sb[j].className = sb[j] === b ? 'on' : '';
+      b.disabled = false; return;
+    }
+    if (act === 'theme') { store.set('lifeos_theme', b.getAttribute('data-t')); applyTheme(); refresh(); return; }
+    if (act === 'crmTab') { state.crmTab = b.getAttribute('data-t'); state.filter.text = ''; paintCrm(); return; }
+    if (act === 'clearFilter') { state.filter = { text: '', tag: '', product: '', status: state.filter.status, view: '', stage: '' }; paintCrm(); return; }
+    if (act === 'openDeal' || act === 'openContact' || act === 'openCompany' || act === 'openProject') {
+      p = openRecord(act.slice(4).toLowerCase(), b.getAttribute('data-id')).then(function () { b.disabled = false; });
+    }
+    if (act === 'openHit') {
+      var k = b.getAttribute('data-kind'), id = b.getAttribute('data-id');
+      if (k === 'lead') { state.campaign = b.getAttribute('data-c'); state.stage = 'All'; state.lead = id; go('leads'); return; }
+      if (k === 'task') { go('tasks'); return; }
+      p = openRecord(k, id);
+    }
+    if (act === 'newDeal') p = loadCrm().then(function () { dealSheet(null); b.disabled = false; });
+    if (act === 'newContact' || act === 'newCompany') p = loadCrm().then(function () { personSheet(act === 'newContact' ? 'contact' : 'company', null); b.disabled = false; });
+    if (act === 'newProject') p = loadCrm().then(function () { projectSheet(null); b.disabled = false; });
+    if (act === 'saveDeal') {
+      var f = document.getElementById('dealForm');
+      p = write('apiSaveDeal', { id: f.getAttribute('data-id'), updated: f.getAttribute('data-updated'), title: val('dTitle'), company: val('dCompany'), contact: val('dContact'),
+        pipeline: val('dPipe'), stage: val('dStage'), value: val('dValue'), currency: val('dCur'), product: val('dProduct'), nextAction: val('dNext'),
+        nextDate: val('dNextDate'), nextTime: val('dNextTime'), expectedClose: val('dClose'), tags: val('dTags'), custom: customOut('dCustom'), notes: val('dNotes') })
+        .then(function (d) { toast('Saved ' + d.Title + '.'); closeSheet(); return crmChanged(); });
+    }
+    if (act === 'deleteDeal') {
+      if (!window.confirm('Delete this deal? Its timeline stays in the Activity tab.')) { b.disabled = false; return; }
+      p = write('apiDeleteDeal', document.getElementById('dealForm').getAttribute('data-id')).then(function () { toast('Deal deleted.'); closeSheet(); return crmChanged(); });
+    }
+    if (act === 'savePerson') {
+      var pf = document.getElementById('personForm'), kind = pf.getAttribute('data-kind');
+      var o = { id: pf.getAttribute('data-id'), updated: pf.getAttribute('data-updated'), name: val('pName'), phone: val('pPhone'), email: val('pEmail'),
+        city: val('pCity'), tags: val('pTags'), custom: customOut('pCustom'), notes: val('pNotes') };
+      if (kind === 'contact') { o.company = val('pCompany'); o.role = val('pRole'); } else { o.industry = val('pIndustry'); o.website = val('pWebsite'); }
+      p = write(kind === 'contact' ? 'apiSaveContact' : 'apiSaveCompany', o).then(function (r) { toast('Saved ' + r.Name + '.'); closeSheet(); return crmChanged(); });
+    }
+    if (act === 'saveProject') {
+      var jf = document.getElementById('projForm');
+      p = write('apiSaveProject', { id: jf.getAttribute('data-id'), updated: jf.getAttribute('data-updated'), title: val('jTitle'), client: val('jClient'), value: val('jValue'),
+        currency: val('jCur'), status: val('jStatus'), start: val('jStart'), due: val('jDue'), notes: val('jNotes') })
+        .then(function (r) { toast(r.Status === 'Invoiced' ? 'Saved. The invoice is in Money.' : 'Saved.'); closeSheet(); return crmChanged(); });
+    }
+    if (act === 'addActivity') {
+      var kd = b.getAttribute('data-kind'), aid = b.getAttribute('data-id'), ao = { type: val('aType'), text: val('aText') };
+      ao[kd] = aid;
+      p = write('apiAddActivity', ao).then(function () { document.getElementById('aText').value = ''; loadTimeline(kd, aid); b.disabled = false; });
+    }
+    if (act === 'convertLead') {
+      p = write('apiConvertLead', state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key')).then(function (id) {
+        toast('Added to the CRM.'); state.crm = null; closeSheet(); go('leads', true); return id;
+      });
+    }
+    if (act === 'saveView') {
+      var name = window.prompt('Name this view', state.filter.view || '');
+      if (!name) { b.disabled = false; return; }
+      p = write('apiSaveView', { name: name, pipeline: state.pipeline, stage: state.filter.stage || '', tag: state.filter.tag, product: state.filter.product, text: state.filter.text, status: state.filter.status })
+        .then(function () { state.filter.view = name; toast('View saved.'); return crmChanged(); });
+    }
+    if (act === 'deleteView') p = write('apiDeleteView', state.filter.view).then(function () { state.filter.view = ''; toast('View deleted.'); return crmChanged(); });
+    if (act === 'exportCsv') p = call('apiExportCsv', b.getAttribute('data-k')).then(function (r) { download(r.name, r.csv); toast('Downloaded ' + r.name + '.'); b.disabled = false; });
+    if (act === 'savePipeline') {
+      var box = closest(b, '.pipe');
+      p = write('apiSavePipeline', { name: box.querySelector('.pName').value, stages: box.querySelector('.pStages').value, currency: box.querySelector('.pCur').value })
+        .then(function (list) { if (state.crm) state.crm.pipelines = list; toast('Pipeline saved.'); paintPipes(); state.crm = null; return loadCrm(true).then(paintPipes); });
+    }
+    if (act === 'syncNow') p = syncNow(b);
+    if (act === 'tell') {
+      p = call('apiParse', val('said')).then(function (pv) {
+        state.pending = pv;
+        document.getElementById('preview').innerHTML = previewForm(pv);
+        b.disabled = false;
+      });
+    }
+    if (act === 'listen') {
+      try {
+        var rec = new Speech();
+        rec.lang = 'en-IN'; rec.interimResults = false; rec.maxAlternatives = 1;
+        rec.onresult = function (e) { var s = document.getElementById('said'); if (s) s.value = (s.value ? s.value + ' ' : '') + e.results[0][0].transcript; };
+        rec.onerror = function () { toast('Speaking here did not work. Tap the box and use the mic on your keyboard.'); };
+        rec.onend = function () { b.disabled = false; };
+        rec.start(); toast('Listening…');
+      } catch (e2) { toast('Use the mic on your keyboard instead.'); b.disabled = false; }
+      return;
+    }
+    if (act === 'cancelTell') { state.pending = null; document.getElementById('preview').innerHTML = ''; return; }
+    if (act === 'confirm') {
+      var pv = state.pending || {};
+      var co = { kind: val('pKind'), title: val('pTitle'), date: val('pDate'), start: val('pStart'), minutes: val('pMin'),
+        amount: val('pAmt'), type: val('pType'), product: val('pProd'), lead: pv.lead, campaign: pv.campaign, note: pv.note, said: pv.said,
+        area: pv.area, logRow: pv.logRow };
+      if (co.kind === 'CRM update') {
+        co.deal = pv.deal; co.pipeline = pv.pipeline; co.stage = val('pStage'); co.nextAction = val('pNext'); co.nextDate = val('pDate');
+        if (!co.date) co.date = pv.date || today();
+      }
+      p = write('apiConfirm', co).then(function (r) { toast(r + '.'); state.pending = null; state.crm = null; var s = document.getElementById('said'); if (s) s.value = ''; go('today', true); });
+    }
+    if (act === 'saveSetup') {
+      var u = val('sUrl').trim(), kk = val('sKey').trim();
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) { toast('That does not look like the web app address. It ends in /exec.'); b.disabled = false; return; }
+      store.set('lifeos_url', u); store.set('lifeos_key', kk);
+      dropCache();
+      p = read('apiMeta').then(function (m) { state.meta = m; toast('Connected.'); go('today'); });
+    }
+    if (act === 'markSent' || act === 'gmailDraft') {
+      p = (act === 'markSent' ? write('apiMarkSent', state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key'), 'hand')
+        : call('apiLeadDraft', state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key')))
+        .then(function (r) {
+          toast(act === 'markSent' ? 'Marked as contacted. The follow-up is set.' : r);
+          if (act === 'markSent') { closeSheet(); go('leads', true); } else b.disabled = false;
+        });
+    }
+    if (act === 'addCity') {
+      p = write('apiAddCity', val('ctCity'), val('ctArea'), val('ctCountry'), val('ctRad'), val('ctCamps'))
+        .then(function (list) { toast('Added.'); paintCities(list); ['ctCity', 'ctArea', 'ctRad', 'ctCamps'].forEach(function (x) { document.getElementById(x).value = ''; }); b.disabled = false; });
+    }
+    if (act === 'removeCity') {
+      if (!window.confirm('Remove this city? Leads already found stay.')) { b.disabled = false; return; }
+      p = write('apiRemoveCity', b.getAttribute('data-row'), b.getAttribute('data-city')).then(paintCities);
+    }
+    if (act === 'dsa') p = write('apiDsa', b.getAttribute('data-p'), b.getAttribute('data-kind')).then(function () { toast('Logged.'); go('today', true); });
+    if (act === 'shipped') p = write('apiShipped', val('shipped')).then(function () { toast('Saved.'); b.disabled = false; });
+    if (act === 'addTask') {
+      p = write('apiAddTask', { task: val('newTask'), area: val('newArea'), due: val('newDue'), must: checked('newMust') })
+        .then(function () { toast('Task added.'); go('tasks', true); });
+    }
+    if (act === 'runCampaign') {
+      toast('Looking for leads. This can take a minute.');
+      p = write('apiRunCampaign', state.campaign).then(function (r) { toast(r.errors.length ? r.errors[0] : 'Added ' + r.added + ' new leads.'); go('leads', true); });
+    }
+    if (act === 'saveLead') {
+      p = write('apiLeadUpdate', state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key'), {
+        nextAction: leadBox.querySelector('.na').value, nextDate: leadBox.querySelector('.nd').value, notes: leadBox.querySelector('.nt').value
+      }).then(function () { toast('Saved.'); closeSheet(); go('leads', true); });
+    }
+    if (act === 'addMoney') {
+      p = write('apiAddMoney', { type: val('mType'), amount: val('mAmount'), product: val('mProduct'), date: val('mDate'), note: val('mNote') })
+        .then(function () { toast('Added.'); go('money', true); });
+    }
+    if (act === 'addCampaign') {
+      var srcs = [];
+      var boxes = document.querySelectorAll('.cSrc');
+      for (var q = 0; q < boxes.length; q++) if (boxes[q].checked) srcs.push(boxes[q].value);
+      p = write('apiAddCampaign', { name: val('cName'), description: val('cDesc'), keywords: val('cKw'), sources: srcs.join(','),
+        feeds: val('cFeeds'), lat: val('cLat'), lng: val('cLng'), radius: val('cRad'), picks: val('cPicks'), schedule: val('cSched'),
+        goesTo: val('cGoes'), offer: val('cOffer'), region: val('cRegion'), pitch: val('cPitch') }).then(function (n) { toast('Added ' + n + '.'); go('find', true); });
+    }
+    if (p) p.catch(function (e) { fail(e); if (b.tagName === 'BUTTON') b.disabled = false; });
+    else if (b.tagName === 'BUTTON') b.disabled = false;
+  });
+
+  document.addEventListener('change', function (ev) {
+    var el = ev.target;
+    var act = el.getAttribute && el.getAttribute('data-act');
+    if (el.id === 'stageFilter') { state.stage = el.value; state.lead = null; go('leads', true); return; }
+    if (el.id === 'pKind') {
+      var crmNow = (state.pending || {}).kind === 'CRM update';
+      if (crmNow || el.value === 'CRM update') { var pv = state.pending || {}; pv.kind = el.value; document.getElementById('preview').innerHTML = previewForm(pv); return; }
+      var cal = document.querySelectorAll('.pCal'), mon = document.querySelectorAll('.pMoney');
+      for (var i = 0; i < cal.length; i++) cal[i].className = 'pCal' + (el.value === 'Calendar' ? '' : ' hide');
+      for (var j = 0; j < mon.length; j++) mon[j].className = 'pMoney' + (el.value === 'Money' ? '' : ' hide');
+      return;
+    }
+    if (act === 'pickPipeline') { state.pipeline = el.value; state.filter.view = ''; paintCrm(); return; }
+    if (act === 'pickStatus') { state.filter.status = el.value; paintCrm(); return; }
+    if (act === 'applyView') {
+      var v = state.crm.views.filter(function (x) { return x.Name === el.value; })[0];
+      state.filter = v ? { view: v.Name, text: v.Text || '', tag: v.Tag || '', product: v.Product || '', stage: v.Stage || '', status: v.Status || 'Open' }
+        : { text: '', tag: '', product: '', stage: '', status: 'Open', view: '' };
+      if (v && v.Pipeline) state.pipeline = v.Pipeline;
+      paintCrm(); return;
+    }
+    if (act === 'dealPipe') {
+      var st = document.getElementById('dStage');
+      st.innerHTML = pipeOf(el.value).stages.map(function (s) { return opt(s, s, ''); }).join('');
+      return;
+    }
+    if (act === 'dealStage') {
+      var d = findRec(state.crm.deals, el.getAttribute('data-id'));
+      el.disabled = true;
+      write('apiDealStage', d.ID, el.value, d.updated).then(function (nd) { toast(nd.Title + ' is now ' + nd.Stage + '.'); return crmChanged(); })
+        .catch(function (e) { fail(e); el.value = d.Stage; el.disabled = false; crmChanged(); });
+      return;
+    }
+    if (act === 'importCsv') {
+      var file = el.files && el.files[0];
+      if (!file) return;
+      var kind = el.getAttribute('data-k');
+      var fr = new FileReader();
+      fr.onload = function () {
+        toast('Importing…');
+        write('apiImportCsv', kind, String(fr.result || '')).then(function (r) { toast('Added ' + r.added + (r.skipped ? ', skipped ' + r.skipped + ' that were already in or had no name' : '') + '.'); return crmChanged(); })
+          .catch(fail);
+      };
+      fr.readAsText(file);
+      el.value = '';
+      return;
+    }
+    if (act === 'done') {
+      el.disabled = true;
+      write('apiTaskStatus', el.getAttribute('data-row'), el.getAttribute('data-task'), el.checked ? 'Done' : 'Todo')
+        .then(function () { var r = closest(el, '.cell'); if (r) r.style.opacity = el.checked ? '.45' : '1'; el.disabled = false; })
+        .catch(function (e) { fail(e); el.checked = !el.checked; el.disabled = false; });
+    }
+    if (act === 'stage') {
+      var lb = closest(el, '.lead');
+      write('apiLeadUpdate', state.campaign, lb.getAttribute('data-row'), lb.getAttribute('data-key'), { stage: el.value })
+        .then(function () { toast('Stage saved.'); })
+        .catch(function (e) { fail(e); });
+    }
+    if (act === 'campOn') {
+      write('apiCampaignOn', el.getAttribute('data-row'), el.getAttribute('data-name'), el.checked)
+        .then(function () { toast(el.checked ? 'Campaign on.' : 'Campaign paused.'); })
+        .catch(function (e) { fail(e); el.checked = !el.checked; });
+    }
+    if (act === 'region') {
+      write('apiCampaignRegion', el.getAttribute('data-name'), el.value)
+        .then(function () { toast('Now looking in: ' + el.value + '.'); })
+        .catch(function (e) { fail(e); go('find', true); });
+    }
+    if (act === 'cityOn') {
+      write('apiCityOn', el.getAttribute('data-row'), el.getAttribute('data-city'), el.checked)
+        .then(function () { toast(el.checked ? 'City on.' : 'City off.'); })
+        .catch(function (e) { fail(e); el.checked = !el.checked; });
+    }
+  });
+  var filterTimer = null;
+  document.addEventListener('input', function (ev) {
+    var el = ev.target;
+    if (el.id === 'q') { clearTimeout(searchTimer); searchTimer = setTimeout(function () { runSearch(el.value); }, 280); }
+    if (el.id === 'dealFilter') {
+      clearTimeout(filterTimer);
+      filterTimer = setTimeout(function () {
+        state.filter.text = el.value;
+        var pos = el.selectionStart;
+        paintCrm();
+        var f = document.getElementById('dealFilter');
+        if (f) { f.focus(); try { f.setSelectionRange(pos, pos); } catch (e) { /* search inputs in old Safari */ } }
+      }, 250);
+    }
+  });
+
+  // ---------------------------------------------------------------- drag deals between stages (iPad and Mac)
+  var drag = null;
+  function colAt(x, y) { var e = document.elementFromPoint(x, y); return closest(e, '.col'); }
+  function endDrag() {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    if (drag.ghost && drag.ghost.parentNode) drag.ghost.parentNode.removeChild(drag.ghost);
+    if (drag.el) drag.el.className = 'dcard';
+    var over = document.querySelectorAll('.col.over');
+    for (var i = 0; i < over.length; i++) over[i].className = 'col';
+    drag = null;
+  }
+  function startDrag() {
+    if (!drag) return;
+    drag.on = true;
+    var r = drag.el.getBoundingClientRect(), a = app.getBoundingClientRect();
+    var g = drag.el.cloneNode(true);
+    g.className = 'dcard ghost';
+    g.style.width = r.width + 'px';
+    drag.dx = drag.x - r.left; drag.dy = drag.y - r.top; drag.ax = a.left; drag.ay = a.top;
+    g.style.left = (r.left - a.left) + 'px'; g.style.top = (r.top - a.top) + 'px';
+    app.appendChild(g);
+    drag.ghost = g;
+    drag.el.className = 'dcard lift';
+    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) { /* not on iOS */ } }
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var c = closest(e.target, '.dcard');
+    if (!c || state.layout === 'phone' || e.button > 0) return;
+    drag = { el: c, id: c.getAttribute('data-id'), x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
+    if (drag.touch) drag.timer = setTimeout(startDrag, 280);
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dist = Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y);
+    if (!drag.on) {
+      if (dist > 6) { if (drag.touch) { endDrag(); return; } startDrag(); } else return;
+    }
+    drag.ghost.style.left = (e.clientX - drag.ax - drag.dx) + 'px';
+    drag.ghost.style.top = (e.clientY - drag.ay - drag.dy) + 'px';
+    var col = colAt(e.clientX, e.clientY);
+    var cols = document.querySelectorAll('.col');
+    for (var i = 0; i < cols.length; i++) cols[i].className = 'col' + (cols[i] === col ? ' over' : '');
+    var board = document.getElementById('board');
+    if (board) {
+      var br = board.getBoundingClientRect();
+      if (e.clientX > br.right - 40) board.scrollLeft += 12; else if (e.clientX < br.left + 40) board.scrollLeft -= 12;
+    }
+  });
+  document.addEventListener('touchmove', function (e) { if (drag && drag.on) e.preventDefault(); }, { passive: false });
+  document.addEventListener('pointerup', function (e) {
+    if (!drag) return;
+    if (!drag.on) { endDrag(); return; }
+    var col = colAt(e.clientX, e.clientY), d = findRec(state.crm.deals, drag.id);
+    suppressClick = true;
+    setTimeout(function () { suppressClick = false; }, 400);
+    endDrag();
+    if (!col || !d) return;
+    var stage = col.getAttribute('data-stage');
+    if (stage === d.Stage) return;
+    d.Stage = stage;
+    paintCrm();
+    write('apiDealStage', d.ID, stage, d.updated).then(function (nd) { toast(nd.Title + ' is now ' + nd.Stage + '.'); return crmChanged(); })
+      .catch(function (err) { fail(err); crmChanged(); });
+  });
+  document.addEventListener('pointercancel', endDrag);
+
+  // ---------------------------------------------------------------- keys, focus, start
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); closeSheet(); focusTell(); return; }
+    if (e.key === '/' && !typing()) { e.preventDefault(); closeSheet(); focusTell(); return; }
+    if (e.key === 'Escape') { closeSheet(); hideTip(); }
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && Date.now() - state.loadedAt > 20000 && !typing() && sheetWrap.className !== 'open') refresh();
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) refresh(); });
+
+  relayout();
+  var metaC = cached('apiMeta', []);
+  if (metaC) state.meta = metaC;
+  if (!inSheet && (!store.get('lifeos_url') || !store.get('lifeos_key'))) go('setup');
+  else {
+    go('today');
+    read('apiMeta').then(function (m) { state.meta = m; }).catch(function () { /* views still work with the defaults */ });
+  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !inSheet) {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* the app works without it */ });
+  }
+})();
+</script>
+</body>
+</html>
