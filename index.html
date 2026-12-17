@@ -123,7 +123,7 @@
   .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .link{background:none;border:0;color:var(--blue);font-size:15px;padding:8px 4px;cursor:pointer;min-height:36px}
   label.l{display:block;font-size:13px;color:var(--text2);margin:12px 2px 5px}
-  input[type=text],input[type=url],input[type=email],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=search],select,textarea{width:100%;border:0;background:var(--fill);border-radius:10px;padding:11px 12px;font-size:16px;min-height:44px;outline:none;-webkit-appearance:none;appearance:none}
+  input[type=text],input[type=password],input[type=url],input[type=email],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=search],select,textarea{width:100%;border:0;background:var(--fill);border-radius:10px;padding:11px 12px;font-size:16px;min-height:44px;outline:none;-webkit-appearance:none;appearance:none}
   input[type=date],input[type=time]{min-height:44px;display:block}
   select{background-image:linear-gradient(45deg,transparent 50%,var(--text3) 50%),linear-gradient(135deg,var(--text3) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
   input:focus,select:focus,textarea:focus{box-shadow:0 0 0 2px var(--blue)}
@@ -233,6 +233,9 @@
   table.tb .n{text-align:right;font-variant-numeric:tabular-nums}
   .spin{animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
+  #syncBtn{position:relative}
+  #syncBtn .badge{position:absolute;top:5px;right:2px;min-width:17px;height:17px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:600;line-height:17px;padding:0 4px;text-align:center}
+  #syncBtn .badge.wait{background:#ff9500}
   .skel{height:84px;border-radius:var(--r);background:var(--card);opacity:.6;margin-bottom:12px}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -332,17 +335,31 @@
         r[fn].apply(r, args);
       });
     }
+    return post({ fn: fn, args: args }).then(function (j) { return j.result; });
+  }
+  function oops(msg, kind) { var e = new Error(msg); if (kind) e[kind] = true; return e; }
+  var BUSY = /lock timeout|timed out|too many times|server error|try again later|exceeded maximum|service unavailable|temporarily unavailable|internal error/i;
+  // Posts to the web app. Errors say whether trying again later can help (retry) or the key is wrong (auth).
+  function post(body, ms) {
     var url = store.get('lifeos_url'), key = store.get('lifeos_key');
-    if (!url || !key) return Promise.reject(new Error('Connect the app first, in Settings.'));
-    return fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ key: key, fn: fn, args: args }) })
-      .then(function (r) { return r.text(); })
+    if (!url || !key) return Promise.reject(oops('Connect the app first, in Settings.', 'setup'));
+    body.key = key;
+    var ctl = null, timer = 0;
+    try { ctl = new AbortController(); } catch (e) { ctl = null; }
+    var opts = { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) };
+    if (ctl && ms) { opts.signal = ctl.signal; timer = setTimeout(function () { ctl.abort(); }, ms); }
+    return fetch(url, opts)
+      .then(function (r) { return r.text(); }, function () { throw oops('No connection to your sheet right now.', 'retry'); })
       .then(function (t) {
+        clearTimeout(timer);
         var j;
-        try { j = JSON.parse(t); } catch (e) { throw new Error('The web app did not answer. Check its address and that it is deployed for Anyone.'); }
-        if (!j.ok) { if (j.auth) setTimeout(function () { go('setup'); }, 1500); throw new Error(j.error || 'Something went wrong.'); }
-        return j.result;
-      });
+        try { j = JSON.parse(t); } catch (e) { throw oops('The web app did not answer. Check its address and that it is deployed for Anyone.', 'retry'); }
+        if (!j.ok) {
+          if (j.auth) { setTimeout(function () { go('setup'); }, 1500); throw oops(j.error || 'Wrong phone key.', 'auth'); }
+          throw oops(j.error || 'Something went wrong.', j.retry || BUSY.test(j.error || '') ? 'retry' : '');
+        }
+        return j;
+      }, function (e) { clearTimeout(timer); throw e; });
   }
   // Reads are kept on the device for a quick first draw, then refreshed from the sheet.
   var READS = ['apiToday', 'apiTasks', 'apiCampaigns', 'apiMoney', 'apiWeek', 'apiCharts', 'apiCrm', 'apiCities', 'apiMeta'];
@@ -350,13 +367,16 @@
   function cached(fn, args) {
     var raw = store.get(cacheKey(fn, args));
     if (!raw) return null;
-    try { return JSON.parse(raw); } catch (e) { return null; }
+    try { return overlay(fn, args, JSON.parse(raw)); } catch (e) { return null; }
   }
+  // The answer is kept as the device copy only if no save finished while it was on its way
+  // (it could be older than the change). Either way it comes back with unsent changes laid on top.
   function read(fn) {
-    var args = Array.prototype.slice.call(arguments, 1);
+    var args = Array.prototype.slice.call(arguments, 1), g = sync.gen;
     return call.apply(null, [fn].concat(args)).then(function (r) {
-      if (READS.indexOf(fn) >= 0 || fn === 'apiLeads') store.set(cacheKey(fn, args), JSON.stringify(r));
-      return r;
+      if (sync.offline && !outbox.length) { sync.offline = false; stamp(); }
+      if ((READS.indexOf(fn) >= 0 || fn === 'apiLeads') && g === sync.gen) store.set(cacheKey(fn, args), JSON.stringify(r));
+      return overlay(fn, args, r);
     });
   }
   function dropCache() {
@@ -366,14 +386,247 @@
       ks.forEach(function (k) { localStorage.removeItem(k); });
     } catch (e) { /* private mode */ }
   }
-  // Writes go through here so cached reads are dropped and the next draw is fresh.
-  function write(fn) {
-    return call.apply(null, arguments).then(function (r) { dropCache(); return r; });
+  // Bigger saves (forms, imports) go straight to the sheet, after any quick taps still waiting, so they
+  // happen in the order you made them. The device copy is kept: the screen redraws from the sheet after.
+  function write() {
+    var a = arguments;
+    return whenSaved().then(function () { return call.apply(null, a); }).then(function (r) { sync.gen++; return r; });
   }
   function typing() {
     var a = document.activeElement;
     return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox');
   }
+
+  // ---------------------------------------------------------------- saving in the background
+  // Quick taps (ticking a task, a lead's stage, moving a deal...) go into a list kept on the phone, so the
+  // screen changes at once. The list is sent to the sheet in the order you made the changes and each one
+  // stays on the phone until the sheet confirms it. Every change carries its own id, so a change that is
+  // sent twice (weak signal, the app closed mid-send) is still done only once.
+  var OUTBOX = 'lifeos_outbox';
+  var sync = { busy: false, timer: 0, tries: 0, gen: 0, offline: false, stopped: false, single: false, waiters: [], failed: '' };
+  function noop() { /* nothing to do */ }
+  function sheetOpen() { var w = document.getElementById('sheetWrap'); return !!(w && w.className === 'open'); }
+  function same(a, b) { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; } }
+  // How each quick change looks on the screens that show it, before the sheet has it.
+  var PATCH = {
+    apiTaskStatus: { reads: ['apiToday', 'apiTasks'], apply: function (a, fn, ra, d) {
+      var row = Number(a[0]), task = String(a[1]), done = a[2] === 'Done';
+      function mark(list) { (list || []).forEach(function (t) { if (Number(t.row) === row && String(t.task) === task) t.done = done; }); }
+      if (fn === 'apiToday') { mark(d.top3); mark(d.musts); mark(d.tasks); } else mark(d);
+    } },
+    apiDsa: { reads: ['apiToday'], apply: function (a, fn, ra, d) {
+      if (!d.dsa) return;
+      if (a[1] === 'revisit') d.dsa.revisits = (d.dsa.revisits || []).filter(function (p) { return p !== a[0]; });
+      else if (d.dsa.next === a[0]) { d.dsa.next = ''; d.dsa.solved = a[0]; }
+    } },
+    apiShipped: { reads: ['apiToday'], apply: function (a, fn, ra, d) { d.shipped = String(a[0] || ''); } },
+    apiAddTask: { reads: ['apiToday', 'apiTasks'], apply: function (a, fn, ra, d, saved) {
+      var o = a[0] || {}, t0 = today();
+      var t = { row: 0, task: String(o.task || ''), area: o.area || 'Life', due: o.due || t0, must: o.must === true, moved: 0, status: 'Todo', saving: !saved };
+      if (fn === 'apiTasks') { d.push(t); return; }
+      if (t.due > t0) return;
+      t.late = t.due < t0;
+      if (t.must && !(d.top3 && d.top3.length)) d.musts.push(t); else d.tasks.push(t);
+    } },
+    apiLeadUpdate: { reads: ['apiLeads'], apply: function (a, fn, ra, d) {
+      if (ra[0] !== a[0]) return;
+      var u = a[3] || {};
+      d.forEach(function (l) {
+        if (String(l.Key) !== String(a[2])) return;
+        if (u.stage !== undefined) l.Stage = u.stage;
+        if (u.nextAction !== undefined) l['Next action'] = u.nextAction;
+        if (u.nextDate !== undefined) l['Next date'] = u.nextDate;
+        if (u.notes !== undefined) l.Notes = u.notes;
+      });
+    } },
+    apiMarkSent: { reads: ['apiLeads'], apply: function (a, fn, ra, d) {
+      if (ra[0] !== a[0]) return;
+      d.forEach(function (l) { if (String(l.Key) === String(a[2])) { l.Stage = 'Contacted'; l['Next action'] = 'Follow up'; } });
+    } },
+    apiDealStage: { reads: ['apiCrm'], apply: function (a, fn, ra, d) {
+      (d.deals || []).forEach(function (x) { if (String(x.ID) === String(a[0])) x.Stage = a[1]; });
+    } },
+    apiCampaignOn: { reads: ['apiCampaigns'], apply: function (a, fn, ra, d) { d.forEach(function (c) { if (c.name === a[1]) c.on = a[2] === true; }); } },
+    apiCampaignRegion: { reads: ['apiCampaigns'], apply: function (a, fn, ra, d) { d.forEach(function (c) { if (c.name === a[0]) c.region = a[1]; }); } },
+    apiCityOn: { reads: ['apiCities'], apply: function (a, fn, ra, d) {
+      d.forEach(function (c) { if (Number(c.row) === Number(a[0]) && String(c.city) === String(a[1])) c.on = a[2] === true; });
+    } },
+    apiNightCheckin: { reads: ['apiToday'], apply: function (a, fn, ra, d) {
+      var o = a[0] || {}, ck = d.checkin || {};
+      d.checkin = { at: ck.at || Date.now(), done: ck.done, of: ck.of, first: String(o.first || ''), area: o.area || 'Life' };
+    } },
+    apiAddMoney: { reads: [], apply: noop }
+  };
+  function loadOutbox() {
+    try {
+      var a = JSON.parse(localStorage.getItem(OUTBOX) || '[]');
+      return Array.isArray(a) ? a.filter(function (o) { return o && typeof o.rid === 'string' && PATCH[o.fn] && Array.isArray(o.args); }) : [];
+    } catch (e) { return []; }
+  }
+  var outbox = loadOutbox();
+  function saveOutbox() {
+    var s = JSON.stringify(outbox);
+    try { if (outbox.length) localStorage.setItem(OUTBOX, s); else localStorage.removeItem(OUTBOX); return; } catch (e) { /* full: make room */ }
+    dropCache(); // screen copies can always be fetched again; your changes cannot
+    try { localStorage.setItem(OUTBOX, s); } catch (e2) { /* private mode: the list stays in memory until it is sent */ }
+  }
+  function newRid() {
+    var a = '';
+    try { var b = new Uint8Array(9); window.crypto.getRandomValues(b); for (var i = 0; i < b.length; i++) a += ('0' + b[i].toString(16)).slice(-2); }
+    catch (e) { a = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
+    return ('p' + Date.now().toString(36) + a).slice(0, 36);
+  }
+  // Unsent changes laid over a copy of a screen's data. The stored copy itself is left as the sheet sent it.
+  function overlay(fn, args, data) {
+    if (!data || !outbox.length) return data;
+    var ops = outbox.filter(function (op) { return PATCH[op.fn].reads.indexOf(fn) >= 0; });
+    if (!ops.length) return data;
+    var d;
+    try { d = JSON.parse(JSON.stringify(data)); } catch (e) { return data; }
+    ops.forEach(function (op) { try { PATCH[op.fn].apply(op.args, fn, args || [], d); } catch (e) { /* that screen shows the sheet's copy */ } });
+    return d;
+  }
+  // Once the sheet has a change, write it into the stored copies so screens do not flick back before the next fetch.
+  function bake(op) {
+    var reads = PATCH[op.fn].reads;
+    if (!reads.length) return;
+    try {
+      var ks = [];
+      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('lc:') === 0) ks.push(k); }
+      ks.forEach(function (k) {
+        try {
+          var rest = k.slice(3), j = rest.indexOf(':'), fn = rest.slice(0, j);
+          if (reads.indexOf(fn) < 0) return;
+          var raw = localStorage.getItem(k), d = JSON.parse(raw);
+          PATCH[op.fn].apply(op.args, fn, JSON.parse(rest.slice(j + 1)), d, true);
+          var out = JSON.stringify(d);
+          if (out !== raw) localStorage.setItem(k, out);
+        } catch (e) { localStorage.removeItem(k); } // a copy that cannot be updated is dropped and fetched again
+      });
+    } catch (e) { /* private mode */ }
+  }
+  function queue(fn, args) {
+    var op = { rid: newRid(), fn: fn, args: args, at: Date.now() };
+    outbox.push(op);
+    saveOutbox();
+    // the copies already in memory change too
+    var reads = PATCH[fn].reads;
+    try {
+      if (state.crm && reads.indexOf('apiCrm') >= 0) PATCH[fn].apply(args, 'apiCrm', [], state.crm);
+      if (state.leads && reads.indexOf('apiLeads') >= 0) PATCH[fn].apply(args, 'apiLeads', [state.campaign, state.stage], state.leads);
+      if (state.campaigns && reads.indexOf('apiCampaigns') >= 0) PATCH[fn].apply(args, 'apiCampaigns', [], state.campaigns);
+    } catch (e) { /* shown after the fetch */ }
+    if (sheetOpen()) state.dirty = true;
+    stamp();
+    flushSoon(300); // taps close together go in one trip
+    return op;
+  }
+  function flushSoon(ms) {
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(flush, ms || 0);
+  }
+  function settle() { var w = sync.waiters; sync.waiters = []; w.forEach(function (f) { f(); }); }
+  function whenSaved() {
+    if (!outbox.length || sync.stopped) return Promise.resolve();
+    return new Promise(function (res) { sync.waiters.push(res); if (!sync.busy) flushSoon(0); });
+  }
+  function sendBatch(ops) {
+    var items = ops.map(function (o) { return { rid: o.rid, fn: o.fn, args: o.args }; });
+    if (inSheet) {
+      return new Promise(function (res, rej) {
+        google.script.run.withSuccessHandler(res).withFailureHandler(function (e) {
+          rej(oops((e && e.message) || 'No connection to your sheet right now.', 'retry'));
+        }).apiBatch(items);
+      });
+    }
+    if (sync.single) {
+      var one = items[0];
+      return post({ fn: one.fn, args: one.args, rid: one.rid }, 45000).then(function (j) { return [{ rid: one.rid, ok: true, result: j.result }]; },
+        function (e) { if (e.retry || e.auth) throw e; return [{ rid: one.rid, ok: false, error: e.message }]; });
+    }
+    return post({ batch: items }, 45000).then(function (j) {
+      if (!Array.isArray(j.results)) { sync.single = true; throw oops('Trying one at a time.', 'retry'); }
+      return j.results;
+    }, function (e) {
+      // a sheet still on the older script does not know batches: send one change at a time instead
+      if (!e.retry && !e.auth && /Unknown action/.test(e.message)) { sync.single = true; e.retry = true; e.now = true; }
+      throw e;
+    });
+  }
+  function flush() {
+    clearTimeout(sync.timer);
+    if (sync.busy) return;
+    if (!outbox.length || sync.stopped) { settle(); return; }
+    if (!inSheet && (!store.get('lifeos_url') || !store.get('lifeos_key'))) { settle(); return; }
+    sync.busy = true;
+    stamp();
+    var ops = outbox.slice(0, 20);
+    sendBatch(ops).then(function (results) {
+      var byRid = {}, failed = [], wait = false, done = 0;
+      (results || []).forEach(function (r) { if (r && r.rid) byRid[r.rid] = r; });
+      for (var i = 0; i < ops.length; i++) {
+        var op = ops[i], r = byRid[op.rid];
+        if (!r || (!r.ok && r.retry)) { wait = true; break; } // this and later changes wait, in order
+        outbox = outbox.filter(function (o) { return o.rid !== op.rid; });
+        if (r.ok) { bake(op); afterDone(op, r.result); done++; } else failed.push(r.error || 'Something went wrong.');
+      }
+      saveOutbox();
+      sync.busy = false; sync.offline = false; sync.tries = wait ? sync.tries + 1 : 0;
+      if (done || failed.length) sync.gen++;
+      if (failed.length) {
+        sync.failed = failed[0];
+        toast('Not saved: ' + failed[0] + (failed.length > 1 ? ' (and ' + (failed.length - 1) + ' more)' : ''));
+      }
+      if (outbox.length) {
+        if (wait) { settle(); flushSoon(backoff()); } else flushSoon(0);
+      } else { settle(); afterSync(); }
+      stamp();
+    }, function (e) {
+      sync.busy = false;
+      if (e && e.auth) { sync.stopped = true; toast('The phone key does not match. Your changes are kept on this phone until you connect again.'); }
+      else {
+        sync.offline = !e || !e.message || /No connection/.test(e.message) || navigator.onLine === false;
+        if (e && e.now) flushSoon(0); else { sync.tries++; flushSoon(backoff()); }
+      }
+      settle();
+      stamp();
+    });
+  }
+  function backoff() { return [2, 5, 15, 30, 60][Math.min(Math.max(sync.tries, 1), 5) - 1] * 1000; }
+  function afterDone(op, result) {
+    if (op.fn === 'apiDealStage') {
+      // later moves of the same deal carry the sheet's new edit time, so your own moves are not taken for a clash
+      var id = String(op.args[0]), stampNow = result && result.updated ? result.updated : '';
+      outbox.forEach(function (o) { if (o.fn === 'apiDealStage' && String(o.args[0]) === id) o.args[2] = stampNow; });
+      saveOutbox();
+      if (!result || !result.ID) return;
+      if (state.crm && state.crm.deals) state.crm.deals.forEach(function (d) { if (String(d.ID) === id) Object.keys(result).forEach(function (k) { d[k] = result[k]; }); });
+    }
+  }
+  // Everything is saved: fetch the screen again quietly, unless you are typing or a sheet is open.
+  function afterSync() {
+    if (sheetOpen()) { state.dirty = true; return; }
+    if (typing()) return;
+    if (state.view === 'crm') {
+      read('apiCrm').then(function (d) {
+        var redraw = !same(d, state.crm);
+        state.crm = d;
+        if (redraw && state.view === 'crm' && !typing() && !sheetOpen()) keepScroll(paintCrm);
+      }).catch(noop);
+      return;
+    }
+    if (CACHED_VIEWS.indexOf(state.view) >= 0) refresh();
+  }
+  function syncLine() {
+    var n = outbox.length, s = n === 1 ? '' : 's';
+    if (!n) return ago(state.lastSync);
+    if (sync.stopped) return n + ' change' + s + ' waiting. Connect the app again in Settings.';
+    if (sync.offline) return 'Offline. ' + n + ' change' + s + ' will save when you are back online.';
+    if (sync.tries) return n + ' change' + s + ' waiting to save. Trying again soon.';
+    return 'Saving ' + n + ' change' + s + '…';
+  }
+  window.addEventListener('online', function () { sync.tries = 0; flushSoon(0); });
+  window.addEventListener('offline', function () { sync.offline = true; stamp(); });
 
   // ---------------------------------------------------------------- icons (drawn for this app)
   var P = {
@@ -425,10 +678,22 @@
     stamp();
   }
   function stamp() {
+    var line = syncLine();
     var s = document.getElementById('syncStamp');
-    if (s) s.textContent = ago(state.lastSync);
+    if (s) s.textContent = line;
     var t = document.getElementById('syncText');
-    if (t) t.textContent = ago(state.lastSync);
+    if (t) t.textContent = line;
+    // a small count on the sync button while changes wait; orange when they cannot go yet
+    var b = document.getElementById('syncBtn');
+    if (b) {
+      var n = outbox.length, badge = b.querySelector('.badge');
+      if (!badge) { badge = document.createElement('span'); badge.className = 'badge'; b.appendChild(badge); }
+      badge.textContent = n > 9 ? '9+' : String(n);
+      badge.className = 'badge' + (n ? '' : ' hide') + (sync.offline || sync.tries || sync.stopped ? ' wait' : '');
+      b.setAttribute('aria-label', n ? line : 'Sync now');
+      var svg = b.querySelector('svg');
+      if (svg) svg.setAttribute('class', 'ic' + (sync.busy && n ? ' spin' : ''));
+    }
   }
   setInterval(stamp, 60000);
 
@@ -447,18 +712,32 @@
     if (p && p.catch) p.catch(function (e) { view.innerHTML = head(VIEWS[v].title) + '<div class="group pad">I couldn\'t load this. ' + esc(e && e.message) + '</div>'; });
   }
   function refresh() { go(state.view, true); }
+  // Screens drawn from the device copy. repaint() redraws one from it with no trip to the sheet.
+  var CACHED_VIEWS = ['today', 'tasks', 'leads', 'crm', 'money', 'week', 'find'];
+  function repaint() {
+    if (CACHED_VIEWS.indexOf(state.view) < 0 || typing()) return;
+    state.cacheOnly = true;
+    try { keepScroll(function () { go(state.view, true); }); } finally { state.cacheOnly = false; }
+  }
+  function keepScroll(fn) { var y = scroller.scrollTop; fn(); scroller.scrollTop = y; }
   function head(title, sub, action) {
     return '<h1 class="large">' + esc(title) + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '<div style="height:12px"></div>') + (action || '');
   }
   function skeleton(title) { view.innerHTML = head(title) + '<div class="skel"></div><div class="skel"></div><div class="skel" style="height:160px"></div>'; }
   // Draw from the device copy first, then from the sheet. A fresh draw waits while you are typing.
+  // The sheet's copy is painted only when it differs from what is on screen, and never while you type.
   function draw(viewName, fn, args, paint) {
-    var c = cached(fn, args);
+    var c = cached(fn, args), g = sync.gen;
     if (c) paint(c); else skeleton(VIEWS[viewName].title);
+    if (c && state.cacheOnly) return Promise.resolve();
     return read.apply(null, [fn].concat(args)).then(function (d) {
       if (state.view !== viewName) return;
-      if (c && typing()) return;
-      paint(d);
+      if (c && (g !== sync.gen || typing() || same(c, d))) return; // a save landed meanwhile: the redraw after it paints
+      keepScroll(function () { paint(d); });
+    }, function (e) {
+      if (!c) throw e;
+      if (e && e.retry) { sync.offline = sync.offline || /No connection/.test(e.message); stamp(); } // the phone's copy stays on screen
+      else toast(e && e.message ? e.message : 'Could not check the sheet just now.');
     });
   }
   function group(title, body, act) {
@@ -667,18 +946,49 @@
 
   // ---------------------------------------------------------------- Today
   function taskRow(t, extra) {
-    return '<div class="cell"><input type="checkbox" data-act="done" data-row="' + t.row + '" data-task="' + esc(t.task) + '" aria-label="Done">' +
+    return '<div class="cell"' + (t.done ? ' style="opacity:.45"' : '') + '><input type="checkbox" data-act="done" data-row="' + t.row + '" data-task="' + esc(t.task) + '"' +
+      (t.done ? ' checked' : '') + (t.row ? '' : ' disabled') + ' aria-label="Done">' +
       '<div class="grow"><div class="t">' + esc(t.task) + '</div><div>' +
       (t.must ? '<span class="tag blue">Must-do</span>' : '') + (t.area ? '<span class="tag">' + esc(t.area) + '</span>' : '') +
-      (t.late ? '<span class="tag late">From ' + esc(niceDate(t.due)) + '</span>' : '') + (extra || '') + '</div></div></div>';
+      (t.late ? '<span class="tag late">From ' + esc(niceDate(t.due)) + '</span>' : '') + (t.saving ? '<span class="tag">Saving</span>' : '') + (extra || '') + '</div></div></div>';
+  }
+  function top3Row(t) {
+    return '<div class="cell"' + (t.done ? ' style="opacity:.45"' : '') + '><input type="checkbox" data-act="done" data-row="' + t.row + '" data-task="' + esc(t.task) + '"' +
+      (t.done ? ' checked' : '') + (t.row ? '' : ' disabled') + ' aria-label="Done">' +
+      '<div class="grow"><div class="t">' + esc(t.task) + '</div>' + (t.why ? '<div class="t2">' + esc(t.why) + '</div>' : '') + '<div>' +
+      (t.area ? '<span class="tag">' + esc(t.area) + '</span>' : '') + (t.late ? '<span class="tag late">From ' + esc(niceDate(t.due)) + '</span>' : '') + '</div></div></div>';
+  }
+  function checkinBox(d) {
+    var areas = (state.meta && state.meta.areas) || ['SaaS', 'Job', 'Freelance', 'Platoria', 'Life'];
+    var ck = d.checkin, n = d.top3 ? d.top3.filter(function (x) { return x.done; }).length : 0;
+    var top = d.top3 && d.top3.length ? '<div class="t">' + n + ' of your ' + d.top3.length + ' done today.</div><div class="t2">Tick any you finished above. Anything left moves to tomorrow tonight.</div>' : '';
+    return group('Night check-in', '<div class="pad">' + top +
+      '<label class="l">Tomorrow\'s first thing</label><input type="text" id="firstThing" placeholder="The one thing you start with" value="' + esc(ck && ck.first || '') + '">' +
+      '<label class="l">Area</label><select id="firstArea">' + areas.map(function (x) { return opt(x, x, (ck && ck.area) || 'Life'); }).join('') + '</select>' +
+      '<div class="btns"><button type="button" class="btn sm primary" data-act="checkin">' + (ck ? 'Update' : 'Save') + '</button></div></div>');
+  }
+  function paintTop3(r) {
+    var box = document.getElementById('top3Box');
+    if (!box) return;
+    var c = r.config;
+    box.innerHTML = group('Your 3 each morning',
+      '<div class="cell"><input type="checkbox" class="sw" id="t3On"' + (c.on ? ' checked' : '') + ' aria-label="Pick my 3 each morning">' +
+      '<div class="grow"><div class="t">Pick my 3 each morning</div><div class="t2">At ' + r.morningHour + ':00, from your must-dos, follow-ups, deals, jobs and DSA.' +
+      (r.gemini ? ' Gemini writes why each one matters.' : '') + '</div></div></div>' +
+      '<div class="cell"><input type="checkbox" class="sw" id="t3Cal"' + (c.calendar ? ' checked' : '') + ' aria-label="Mark them on my calendar">' +
+      '<div class="grow"><div class="t">Mark them on my calendar</div><div class="t2">Stars the matching blocks on your Life OS plan calendar and adds a 30-minute block for any without one.</div></div></div>' +
+      '<div class="pad"><div class="tiny" style="margin:0">' + (r.automation ? 'Change the hour with MORNING_HOUR in the sheet\'s Settings tab.' :
+      'Automation is off, so nothing runs in the morning yet. Turn it on in the sheet (Life OS menu). Pick my 3 on Today works any time.') + '</div>' +
+      '<div class="btns"><button type="button" class="btn primary" data-act="saveTop3">Save</button></div></div>');
   }
   RENDER.today = function () {
-    var c = cached('apiCharts', []);
+    var c = cached('apiCharts', []), co = state.cacheOnly;
     return draw('today', 'apiToday', [], function (d) {
       if (d.lastSync) state.lastSync = d.lastSync;
       stamp();
       paintToday(d, c);
     }).then(function () {
+      if (co) return null;
       return read('apiCharts').then(function (ch) { c = ch; if (state.view === 'today' && !typing()) { var box = document.getElementById('todayCharts'); if (box) box.innerHTML = todayCharts(ch); } })
         .catch(function () { /* the charts are extra; the day still shows */ });
     });
@@ -694,15 +1004,22 @@
     var h = head('Today', esc(d.label) + ' · ' + greet + (d.name ? ', ' + esc(d.name) : ''));
     h += '<div id="todayCharts">' + todayCharts(ch) + '</div>';
     var a = tellBox();
-    a += group('Must-dos', d.musts.length ? d.musts.map(function (t) { return taskRow(t); }).join('') : empty('No must-dos yet. Pick up to 3 on Tasks.'));
+    if (d.top3 && d.top3.length) {
+      a += group('Your ' + d.top3.length + ' for today', d.top3.map(top3Row).join('') +
+        '<div class="pad"><div class="btns" style="margin-top:0"><button type="button" class="btn sm" data-act="pickTop3">Pick again</button></div></div>');
+    } else {
+      a += group('Must-dos', (d.musts.length ? d.musts.map(function (t) { return taskRow(t); }).join('') : empty('No must-dos yet.')) +
+        '<div class="pad"><div class="btns" style="margin-top:0"><button type="button" class="btn sm primary" data-act="pickTop3">Pick my 3 for today</button></div></div>');
+    }
     if (d.tasks.length) a += group('Other tasks due', d.tasks.map(function (t) { return taskRow(t); }).join(''));
     a += group('Shipped today', '<div class="pad"><input type="text" id="shipped" placeholder="What did you finish today?" value="' + esc(d.shipped) +
       '"><div class="btns"><button type="button" class="btn sm primary" data-act="shipped">Save</button></div></div>');
+    if (new Date().getHours() >= 17 || d.checkin) a += checkinBox(d);
     var b = group('Schedule', d.events.length ? d.events.map(function (e) {
       return cell(esc(e.title), esc(e.start) + ' to ' + esc(e.end), e.plan ? '<span class="tag blue">Plan</span>' : '');
     }).join('') : empty('Nothing on the calendar today.'));
-    b += group('DSA', (d.dsa.next ? '<div class="cell"><div class="grow"><div class="t">' + esc(d.dsa.next) + '</div><div class="t2">New problem</div></div>' +
-      '<button class="btn sm" type="button" data-act="dsa" data-kind="solved" data-p="' + esc(d.dsa.next) + '">Solved</button></div>' : empty('Add problems to the DSA tab in the sheet.')) +
+    b += group('DSA', (d.dsa.solved && !d.dsa.next ? cell(esc(d.dsa.solved), 'Solved. The next problem shows once it is saved.', '<span class="tag blue">Solved</span>') : '') + (d.dsa.next ? '<div class="cell"><div class="grow"><div class="t">' + esc(d.dsa.next) + '</div><div class="t2">New problem</div></div>' +
+      '<button class="btn sm" type="button" data-act="dsa" data-kind="solved" data-p="' + esc(d.dsa.next) + '">Solved</button></div>' : d.dsa.solved ? '' : empty('Add problems to the DSA tab in the sheet.')) +
       d.dsa.revisits.slice(0, 6).map(function (p) {
         return '<div class="cell"><div class="grow"><div class="t">' + esc(p) + '</div><div class="t2">Revisit</div></div><button class="btn sm" type="button" data-act="dsa" data-kind="revisit" data-p="' + esc(p) + '">Done</button></div>';
       }).join(''));
@@ -847,13 +1164,19 @@
   // ---------------------------------------------------------------- Leads
   var CLOSED_OR_SENT = ['Contacted', 'Replied', 'Call booked', 'Demo booked', 'Proposal sent', 'Trial', 'Won', 'Lost', 'Not a fit'];
   function loadCampaigns() {
-    var c = cached('apiCampaigns', []);
+    var c = cached('apiCampaigns', []), v = state.view, g = sync.gen;
+    if (c && state.cacheOnly) { state.campaigns = c; return Promise.resolve(c); }
     var p = read('apiCampaigns').then(function (x) { state.campaigns = x; return x; });
-    if (c) { state.campaigns = c; p.catch(function () { /* the cached list is shown */ }); return Promise.resolve(c); }
+    if (c) {
+      state.campaigns = c;
+      p.then(function (x) { if (g === sync.gen && !same(x, c) && state.view === v) repaint(); }).catch(noop);
+      return Promise.resolve(c);
+    }
     return p;
   }
   RENDER.leads = function () {
-    skeleton('Leads');
+    var co = state.cacheOnly;
+    if (!cached('apiCampaigns', [])) skeleton('Leads');
     return loadCampaigns().then(function (cs) {
       var leadCs = cs.filter(function (c) { return c.goesTo === 'Leads'; });
       if (!leadCs.length) { view.innerHTML = head('Leads') + group('', empty('No lead campaigns yet. Add one in Find leads.')); return null; }
@@ -874,9 +1197,14 @@
         h += group('', '<div class="pad">' + lines([{ name: 'Found', cls: 's3', data: ch.leads.dayFound }, { name: 'Contacted', cls: 's1', data: ch.leads.dayContacted }], ch.dayLabels) + '</div>');
       }
       view.innerHTML = h + '<div id="leadList" class="split"><div class="skel"></div></div>';
-      var c = cached('apiLeads', [state.campaign, state.stage]);
+      var c = cached('apiLeads', [state.campaign, state.stage]), g = sync.gen, camp = state.campaign, stg = state.stage;
       if (c) paintLeads(c);
-      return read('apiLeads', state.campaign, state.stage).then(function (list) { if (state.view === 'leads' && !(c && typing())) paintLeads(list); });
+      if (c && co) return null;
+      return read('apiLeads', camp, stg).then(function (list) {
+        if (state.view !== 'leads' || state.campaign !== camp || state.stage !== stg) return;
+        if (c && (g !== sync.gen || typing() || same(c, list))) return;
+        keepScroll(function () { paintLeads(list); });
+      }, function (e) { if (!c) throw e; });
     });
   };
   function leadMeta(l) {
@@ -938,13 +1266,14 @@
 
   // ---------------------------------------------------------------- Find leads (campaigns and cities)
   RENDER.find = function () {
-    skeleton('Find leads');
+    if (!cached('apiCampaigns', [])) skeleton('Find leads');
     return loadCampaigns().then(function (cs) {
       var src = (state.meta && state.meta.sources) || [];
       var regions = (state.meta && state.meta.regions) || ['My cities', 'All India', 'International', 'Lat/Lng'];
       var help = { osm: 'Places near you (OpenStreetMap)', rss: 'RSS feeds you list', reddit: 'Reddit r/forhire [hiring] posts',
         'hn-freelancer': 'Hacker News freelancer thread', 'hn-hiring': 'Hacker News who is hiring', remotive: 'Remotive remote jobs' };
       var h = head('Find leads', 'Each campaign looks for leads on its own schedule.');
+      var leadCs = cs.filter(function (c) { return c.goesTo === 'Leads'; });
       var list = group('Campaigns', cs.map(function (c) {
         var stages = Object.keys(c.byStage).map(function (s) { return c.byStage[s] + ' ' + s.toLowerCase(); }).join(', ');
         return '<div class="cell" style="align-items:flex-start"><div class="grow"><div class="t"><b>' + esc(c.name) + '</b> <span class="tag">' + esc(c.goesTo) + '</span></div>' +
@@ -1017,14 +1346,56 @@
       h += group('Connection', '<div class="cell tap" data-go="setup"><div class="grow"><div class="t">Web app and key</div><div class="t2 trunc">' +
         esc(store.get('lifeos_url') ? 'Connected' : 'Not connected') + '</div></div>' + icon('chev', 'sm chev') + '</div>');
     }
+    h += '<div id="top3Box">' + group('Your 3 each morning', '<div class="skel" style="height:60px;margin:0"></div>') + '</div>';
+    h += '<div id="aiBox">' + group('Gemini assistant', '<div class="skel" style="height:60px;margin:0"></div>') + '</div>';
+    h += '<div id="notifyBox">' + group('Phone notifications', '<div class="skel" style="height:80px;margin:0"></div>') + '</div>';
     h += '<div id="pipeBox">' + group('Pipelines', '<div class="skel" style="height:80px;margin:0"></div>') + '</div>';
     h += group('Export', '<div class="pad"><div class="tiny" style="margin:0 0 6px">Download a CSV file you can open in any spreadsheet.</div><div class="btns" style="margin-top:0">' +
       ['deals', 'contacts', 'companies', 'projects', 'activity'].map(function (k) {
         return '<button type="button" class="btn sm" data-act="exportCsv" data-k="' + k + '">' + k.charAt(0).toUpperCase() + k.slice(1) + '</button>';
       }).join('') + '</div></div>');
     view.innerHTML = h;
+    call('apiAiStatus').then(paintAi).catch(function (e) { var x = document.getElementById('aiBox'); if (x) x.innerHTML = group('Gemini assistant', '<div class="pad">' + esc(e.message) + '</div>'); });
+    call('apiTop3').then(paintTop3).catch(function (e) { var x = document.getElementById('top3Box'); if (x) x.innerHTML = group('Your 3 each morning', '<div class="pad">' + esc(e.message) + '</div>'); });
+    call('apiNotify').then(paintNotify).catch(function (e) { var x = document.getElementById('notifyBox'); if (x) x.innerHTML = group('Phone notifications', '<div class="pad">' + esc(e.message) + '</div>'); });
     return loadCrm().then(function () { paintPipes(); });
   };
+  function paintAi(s) {
+    var box = document.getElementById('aiBox');
+    state.ai = s;
+    if (!box) return;
+    var sw = '<div class="cell"><input type="checkbox" class="sw" data-act="geminiOn"' + (s.on ? ' checked' : '') + ' aria-label="Gemini assistant">' +
+      '<div class="grow"><div class="t">Gemini assistant</div><div class="t2">' + (s.on ? 'On: a reason for each of your 3, smarter Tell my OS and polished first messages.' :
+      'Off: Life OS works without AI and makes no Gemini calls.') + '</div></div></div>';
+    if (!s.on) { box.innerHTML = group('Gemini assistant', sw); return; }
+    box.innerHTML = group('Gemini assistant', sw + '<div class="pad">' +
+      '<div class="t">' + (s.set ? 'Gemini key saved: <span class="num">' + esc(s.masked) + '</span>' : 'No Gemini key yet') + '</div>' +
+      '<div class="t2">' + (s.set ? 'Google accepted this key.' : 'Get a free key at aistudio.google.com, under Get API key. No card needed.') + '</div>' +
+      '<label class="l">' + (s.set ? 'Replace the key' : 'Paste your key') + '</label><input type="password" id="aiKey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="AIza…">' +
+      '<div class="tiny" style="margin-top:6px">It is saved in your script\'s private settings, not in the sheet, and this app only ever shows the last 4 characters.</div>' +
+      '<div class="btns"><button type="button" class="btn primary" data-act="saveAiKey">Check and save</button>' +
+      (s.set ? '<button type="button" class="btn danger" data-act="clearAiKey">Remove key</button>' : '') + '</div></div>');
+  }
+  var ALERTS = [['morning', 'Morning plan', 'Your 3 for the day, or your must-dos and follow-ups. Set it after your morning run'], ['followups', 'Follow-ups due', 'Only when something is due'],
+    ['evening', 'Night check-in', 'A nudge to tick off your 3 and pick tomorrow\'s first thing']];
+  function paintNotify(n) {
+    var box = document.getElementById('notifyBox');
+    if (n.calendar) state.notifyCal = n.calendar;
+    if (!box) return;
+    var cfg = n.config;
+    var rows = ALERTS.map(function (a) {
+      return '<div class="cell"><input type="checkbox" class="sw" id="nOn_' + a[0] + '"' + (cfg[a[0]].on ? ' checked' : '') + ' aria-label="' + esc(a[1]) + '">' +
+        '<div class="grow"><div class="t">' + esc(a[1]) + '</div><div class="t2">' + esc(a[2]) + '</div></div>' +
+        '<input type="time" id="nAt_' + a[0] + '" value="' + esc(cfg[a[0]].time) + '" style="width:110px" aria-label="Time"></div>';
+    }).join('') +
+      '<div class="cell"><input type="checkbox" class="sw" id="nOn_blocks"' + (cfg.blocks.on ? ' checked' : '') + ' aria-label="Before each planned block">' +
+      '<div class="grow"><div class="t">Before each planned block</div><div class="t2">DSA, build time, visits and so on</div></div>' +
+      '<select id="nMin" style="width:110px" aria-label="Minutes before">' + [0, 5, 10, 15, 30].map(function (m) { return opt(m, m ? m + ' min' : 'At start', cfg.blocks.minutes); }).join('') + '</select></div>';
+    box.innerHTML = group('Phone notifications', rows + '<div class="pad">' +
+      '<div class="tiny" style="margin:0">These show as alerts from your iPhone\'s Calendar app, from a calendar called "' + esc(n.calendar) + '" that only you can see.' +
+      (n.automation ? '' : ' Automation is off, so alerts are set for today and tomorrow only. Turn it on in the sheet (Life OS menu) to keep them coming.') + '</div>' +
+      '<div class="btns"><button type="button" class="btn primary" data-act="saveNotify">Save</button><button type="button" class="btn" data-act="testAlert">Send a test alert</button></div></div>');
+  }
   function paintPipes() {
     var box = document.getElementById('pipeBox');
     if (!box || !state.crm) return;
@@ -1070,9 +1441,19 @@
 
   // ---------------------------------------------------------------- CRM
   function loadCrm(fresh) {
-    var c = !fresh && cached('apiCrm', []);
+    var c = !fresh && cached('apiCrm', []), g = sync.gen;
     if (c && state.crm) return Promise.resolve(state.crm);
-    if (c) { state.crm = c; read('apiCrm').then(function (d) { state.crm = d; state.lastSync = d.lastSync || state.lastSync; stamp(); }).catch(function () { /* cached copy shown */ }); return Promise.resolve(c); }
+    if (c) {
+      state.crm = c;
+      // show the device copy now; redraw only if the sheet's copy is different
+      read('apiCrm').then(function (d) {
+        state.lastSync = d.lastSync || state.lastSync; stamp();
+        if (g !== sync.gen || same(d, state.crm)) return;
+        state.crm = d;
+        if (state.view === 'crm' && !typing() && !sheetOpen()) keepScroll(paintCrm);
+      }).catch(noop);
+      return Promise.resolve(c);
+    }
     return read('apiCrm').then(function (d) { state.crm = d; state.lastSync = d.lastSync || state.lastSync; stamp(); return d; });
   }
   function pipeOf(name) { return (state.crm.pipelines.filter(function (p) { return p.name === name; })[0]) || state.crm.pipelines[0]; }
@@ -1090,7 +1471,7 @@
     });
   }
   RENDER.crm = function () {
-    skeleton('CRM');
+    if (!state.crm && !cached('apiCrm', [])) skeleton('CRM');
     return loadCrm().then(paintCrm);
   };
   function paintCrm() {
@@ -1198,7 +1579,11 @@
     document.getElementById('sheetBody').scrollTop = 0;
     sheetWrap.className = 'open';
   }
-  function closeSheet() { sheetWrap.className = ''; document.getElementById('sheetBody').innerHTML = ''; }
+  function closeSheet() {
+    var was = sheetWrap.className === 'open';
+    sheetWrap.className = ''; document.getElementById('sheetBody').innerHTML = '';
+    if (was && state.dirty) { state.dirty = false; repaint(); } // show changes made in the sheet on the screen below
+  }
   function field(label, id, value, type, extra) {
     return '<label class="l">' + label + '</label><input type="' + (type || 'text') + '" id="' + id + '" value="' + esc(value) + '"' + (extra || '') + '>';
   }
@@ -1301,7 +1686,6 @@
   }
   // After a CRM write, keep the newest copy in memory and redraw what is on screen.
   function crmChanged(fresh) {
-    dropCache();
     return read('apiCrm').then(function (d) { state.crm = d; if (state.view === 'crm') paintCrm(); else if (state.view !== 'today' || !typing()) refresh(); return fresh; });
   }
 
@@ -1460,15 +1844,17 @@
       if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) { toast('That does not look like the web app address. It ends in /exec.'); b.disabled = false; return; }
       store.set('lifeos_url', u); store.set('lifeos_key', kk);
       dropCache();
+      sync.stopped = false; sync.tries = 0; flushSoon(500);
       p = read('apiMeta').then(function (m) { state.meta = m; toast('Connected.'); go('today'); });
     }
     if (act === 'markSent' || act === 'gmailDraft') {
-      p = (act === 'markSent' ? write('apiMarkSent', state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key'), 'hand')
-        : call('apiLeadDraft', state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key')))
-        .then(function (r) {
-          toast(act === 'markSent' ? 'Marked as contacted. The follow-up is set.' : r);
-          if (act === 'markSent') { closeSheet(); go('leads', true); } else b.disabled = false;
-        });
+      if (act === 'markSent') {
+        queue('apiMarkSent', [state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key'), 'hand']);
+        toast('Marked as contacted. The follow-up gets set as it saves.');
+        b.disabled = false; closeSheet(); repaint(); return;
+      }
+      p = call('apiLeadDraft', state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key'))
+        .then(function (r) { toast(r); b.disabled = false; });
     }
     if (act === 'addCity') {
       p = write('apiAddCity', val('ctCity'), val('ctArea'), val('ctCountry'), val('ctRad'), val('ctCamps'))
@@ -1478,24 +1864,66 @@
       if (!window.confirm('Remove this city? Leads already found stay.')) { b.disabled = false; return; }
       p = write('apiRemoveCity', b.getAttribute('data-row'), b.getAttribute('data-city')).then(paintCities);
     }
-    if (act === 'dsa') p = write('apiDsa', b.getAttribute('data-p'), b.getAttribute('data-kind')).then(function () { toast('Logged.'); go('today', true); });
-    if (act === 'shipped') p = write('apiShipped', val('shipped')).then(function () { toast('Saved.'); b.disabled = false; });
+    if (act === 'dsa') { queue('apiDsa', [b.getAttribute('data-p'), b.getAttribute('data-kind')]); b.disabled = false; repaint(); return; }
+    if (act === 'shipped') { queue('apiShipped', [val('shipped')]); toast('Saved.'); b.disabled = false; document.activeElement && document.activeElement.blur && document.activeElement.blur(); return; }
     if (act === 'addTask') {
-      p = write('apiAddTask', { task: val('newTask'), area: val('newArea'), due: val('newDue'), must: checked('newMust') })
-        .then(function () { toast('Task added.'); go('tasks', true); });
+      if (!val('newTask').trim()) { toast('Write the task first.'); b.disabled = false; return; }
+      queue('apiAddTask', [{ task: val('newTask').trim(), area: val('newArea'), due: val('newDue'), must: checked('newMust') }]);
+      document.getElementById('newTask').value = '';
+      b.disabled = false;
+      repaint(); return;
     }
+    if (act === 'saveAiKey') {
+      if (!val('aiKey').trim()) { toast('Paste your key first.'); b.disabled = false; return; }
+      toast('Checking the key with Google…');
+      p = call('apiSaveGeminiKey', val('aiKey').trim()).then(function (s) { toast('Saved. Google accepted the key.'); paintAi(s); });
+    }
+    if (act === 'clearAiKey') {
+      if (!window.confirm('Remove the Gemini key? The AI features stop until you add one again.')) { b.disabled = false; return; }
+      p = call('apiClearGeminiKey').then(function (s) { toast('Key removed.'); paintAi(s); });
+    }
+    if (act === 'saveNotify') {
+      var no = { blocks: { on: checked('nOn_blocks'), minutes: Number(val('nMin')) } };
+      ALERTS.forEach(function (a) { no[a[0]] = { on: checked('nOn_' + a[0]), time: val('nAt_' + a[0]) }; });
+      p = call('apiSaveNotify', no).then(function (r) {
+        toast(r.made ? 'Saved. ' + r.made + ' alert' + (r.made === 1 ? ' is' : 's are') + ' on your calendar.' : 'Saved.');
+        paintNotify({ config: r.config, automation: r.automation, calendar: (state.notifyCal || 'Life OS alerts') }); b.disabled = false;
+      });
+    }
+    if (act === 'pickTop3') {
+      toast('Picking your 3…');
+      p = write('apiPickTop3').then(function (r) { toast(r.items && r.items.length ? 'Your ' + r.items.length + ' for today are set.' : 'Nothing is due today, so there is nothing to pick.'); go('today', true); });
+    }
+    if (act === 'checkin') {
+      queue('apiNightCheckin', [{ first: val('firstThing').trim(), area: val('firstArea') }]);
+      if (val('firstThing').trim()) toast('Tomorrow starts with: ' + val('firstThing').trim());
+      b.disabled = false;
+      var fa = document.activeElement; if (fa && fa.blur) fa.blur();
+      repaint(); return;
+    }
+    if (act === 'saveTop3') {
+      p = call('apiSaveTop3', { on: checked('t3On'), calendar: checked('t3Cal') }).then(function (r) {
+        toast(r.config.on ? 'On. Your 3 get picked each morning.' : 'Off. Nothing gets picked in the morning.'); paintTop3(r); b.disabled = false;
+      });
+    }
+    if (act === 'testAlert') p = call('apiTestAlert').then(function (r) { toast('Test alert set for ' + r.at + '. Keep the phone locked and watch for it.'); b.disabled = false; });
     if (act === 'runCampaign') {
       toast('Looking for leads. This can take a minute.');
       p = write('apiRunCampaign', state.campaign).then(function (r) { toast(r.errors.length ? r.errors[0] : 'Added ' + r.added + ' new leads.'); go('leads', true); });
     }
     if (act === 'saveLead') {
-      p = write('apiLeadUpdate', state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key'), {
+      queue('apiLeadUpdate', [state.campaign, leadBox.getAttribute('data-row'), leadBox.getAttribute('data-key'), {
         nextAction: leadBox.querySelector('.na').value, nextDate: leadBox.querySelector('.nd').value, notes: leadBox.querySelector('.nt').value
-      }).then(function () { toast('Saved.'); closeSheet(); go('leads', true); });
+      }]);
+      var la = document.activeElement; if (la && la.blur) la.blur();
+      closeSheet(); repaint(); b.disabled = false; return;
     }
     if (act === 'addMoney') {
-      p = write('apiAddMoney', { type: val('mType'), amount: val('mAmount'), product: val('mProduct'), date: val('mDate'), note: val('mNote') })
-        .then(function () { toast('Added.'); go('money', true); });
+      if (!(Number(val('mAmount')) > 0)) { toast('Enter an amount above 0.'); b.disabled = false; return; }
+      queue('apiAddMoney', [{ type: val('mType'), amount: val('mAmount'), product: val('mProduct'), date: val('mDate'), note: val('mNote') }]);
+      toast('Added. The totals update as it saves.');
+      ['mAmount', 'mNote'].forEach(function (x) { var f = document.getElementById(x); if (f) f.value = ''; });
+      b.disabled = false; return;
     }
     if (act === 'addCampaign') {
       var srcs = [];
@@ -1537,9 +1965,9 @@
     }
     if (act === 'dealStage') {
       var d = findRec(state.crm.deals, el.getAttribute('data-id'));
-      el.disabled = true;
-      write('apiDealStage', d.ID, el.value, d.updated).then(function (nd) { toast(nd.Title + ' is now ' + nd.Stage + '.'); return crmChanged(); })
-        .catch(function (e) { fail(e); el.value = d.Stage; el.disabled = false; crmChanged(); });
+      if (!d || el.value === d.Stage) return;
+      queue('apiDealStage', [d.ID, el.value, d.updated]);
+      if (state.view === 'crm' && !sheetOpen()) keepScroll(paintCrm);
       return;
     }
     if (act === 'importCsv') {
@@ -1557,31 +1985,24 @@
       return;
     }
     if (act === 'done') {
-      el.disabled = true;
-      write('apiTaskStatus', el.getAttribute('data-row'), el.getAttribute('data-task'), el.checked ? 'Done' : 'Todo')
-        .then(function () { var r = closest(el, '.cell'); if (r) r.style.opacity = el.checked ? '.45' : '1'; el.disabled = false; })
-        .catch(function (e) { fail(e); el.checked = !el.checked; el.disabled = false; });
+      if (!Number(el.getAttribute('data-row'))) { el.checked = !el.checked; toast('This task is still being saved. Tick it in a moment.'); return; }
+      queue('apiTaskStatus', [el.getAttribute('data-row'), el.getAttribute('data-task'), el.checked ? 'Done' : 'Todo']);
+      var tr = closest(el, '.cell'); if (tr) tr.style.opacity = el.checked ? '.45' : '1';
     }
     if (act === 'stage') {
       var lb = closest(el, '.lead');
-      write('apiLeadUpdate', state.campaign, lb.getAttribute('data-row'), lb.getAttribute('data-key'), { stage: el.value })
-        .then(function () { toast('Stage saved.'); })
-        .catch(function (e) { fail(e); });
+      queue('apiLeadUpdate', [state.campaign, lb.getAttribute('data-row'), lb.getAttribute('data-key'), { stage: el.value }]);
+      if (!sheetOpen() && !typing()) repaint();
     }
-    if (act === 'campOn') {
-      write('apiCampaignOn', el.getAttribute('data-row'), el.getAttribute('data-name'), el.checked)
-        .then(function () { toast(el.checked ? 'Campaign on.' : 'Campaign paused.'); })
-        .catch(function (e) { fail(e); el.checked = !el.checked; });
+    if (act === 'geminiOn') {
+      el.disabled = true;
+      call('apiSetGemini', el.checked).then(function (s) { toast(s.on ? 'Gemini assistant on.' : 'Gemini assistant off. No Gemini calls from now on.'); paintAi(s); })
+        .catch(function (e) { fail(e); el.checked = !el.checked; el.disabled = false; });
     }
-    if (act === 'region') {
-      write('apiCampaignRegion', el.getAttribute('data-name'), el.value)
-        .then(function () { toast('Now looking in: ' + el.value + '.'); })
-        .catch(function (e) { fail(e); go('find', true); });
-    }
+    if (act === 'campOn') queue('apiCampaignOn', [el.getAttribute('data-row'), el.getAttribute('data-name'), el.checked]);
+    if (act === 'region') queue('apiCampaignRegion', [el.getAttribute('data-name'), el.value]);
     if (act === 'cityOn') {
-      write('apiCityOn', el.getAttribute('data-row'), el.getAttribute('data-city'), el.checked)
-        .then(function () { toast(el.checked ? 'City on.' : 'City off.'); })
-        .catch(function (e) { fail(e); el.checked = !el.checked; });
+      queue('apiCityOn', [el.getAttribute('data-row'), el.getAttribute('data-city'), el.checked]);
     }
   });
   var filterTimer = null;
@@ -1660,10 +2081,8 @@
     if (!col || !d) return;
     var stage = col.getAttribute('data-stage');
     if (stage === d.Stage) return;
-    d.Stage = stage;
-    paintCrm();
-    write('apiDealStage', d.ID, stage, d.updated).then(function (nd) { toast(nd.Title + ' is now ' + nd.Stage + '.'); return crmChanged(); })
-      .catch(function (err) { fail(err); crmChanged(); });
+    queue('apiDealStage', [d.ID, stage, d.updated]);
+    keepScroll(paintCrm);
   });
   document.addEventListener('pointercancel', endDrag);
 
@@ -1673,10 +2092,14 @@
     if (e.key === '/' && !typing()) { e.preventDefault(); closeSheet(); focusTell(); return; }
     if (e.key === 'Escape') { closeSheet(); hideTip(); }
   });
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && Date.now() - state.loadedAt > 20000 && !typing() && sheetWrap.className !== 'open') refresh();
-  });
-  window.addEventListener('pageshow', function (e) { if (e.persisted) refresh(); });
+  // Coming back to the app: send anything waiting, then check the sheet quietly. The screen only
+  // changes if the sheet has something new, so there is no flash and the scroll stays put.
+  function backAgain() {
+    if (outbox.length) { sync.tries = 0; flushSoon(0); return; } // the redraw follows the save
+    if (Date.now() - state.loadedAt > 30000 && !typing() && !sheetOpen() && CACHED_VIEWS.indexOf(state.view) >= 0) refresh();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') backAgain(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) backAgain(); });
 
   relayout();
   var metaC = cached('apiMeta', []);
@@ -1685,6 +2108,7 @@
   else {
     go('today');
     read('apiMeta').then(function (m) { state.meta = m; }).catch(function () { /* views still work with the defaults */ });
+    if (outbox.length) flushSoon(800); // changes left from last time
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !inSheet) {
     navigator.serviceWorker.register('sw.js').catch(function () { /* the app works without it */ });
