@@ -148,6 +148,15 @@
   .chips button.on{background:var(--blue);color:#fff}
   .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
   .toolbar select,.toolbar input{width:auto;flex:1;min-width:130px}
+  .lfGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px} #lfDyn{display:contents} .lfCount{margin:-4px 16px 10px}
+  .chips.lfOn button{background:var(--blueSoft);color:var(--blue);box-shadow:none}
+  .nearBar{padding:0 4px} .nearBar .t2{flex:1;min-width:160px;margin:0}
+  .cell.nr{align-items:flex-start;padding-top:12px;padding-bottom:12px}
+  .nArrow{flex:none;width:58px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--blue);font-size:13px;font-weight:600;text-decoration:none;padding-top:2px}
+  .nArrow svg{width:34px;height:34px;padding:6px;border-radius:17px;background:var(--blueSoft);fill:var(--blue);stroke:none;transition:transform .15s linear}
+  .nArrow span{white-space:nowrap}
+  .nName{display:block;color:inherit;text-decoration:none}
+  .nBtns{margin-top:8px}
   /* layout grids */
   .cols{display:grid;grid-template-columns:1fr;gap:0 20px;align-items:start}
   html[data-l=tabl] .cols,html[data-l=tabp] .cols.c2{grid-template-columns:1fr 1fr}
@@ -513,7 +522,7 @@
     var reads = PATCH[fn].reads;
     try {
       if (state.crm && reads.indexOf('apiCrm') >= 0) PATCH[fn].apply(args, 'apiCrm', [], state.crm);
-      if (state.leads && reads.indexOf('apiLeads') >= 0) PATCH[fn].apply(args, 'apiLeads', [state.campaign, state.stage], state.leads);
+      if (state.leads && reads.indexOf('apiLeads') >= 0) PATCH[fn].apply(args, 'apiLeads', leadArgs(), state.leads);
       if (state.campaigns && reads.indexOf('apiCampaigns') >= 0) PATCH[fn].apply(args, 'apiCampaigns', [], state.campaigns);
     } catch (e) { /* shown after the fetch */ }
     if (sheetOpen()) state.dirty = true;
@@ -640,6 +649,7 @@
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
     more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
+    near: '<path d="M20 4L4 11l7 2 2 7z"/>',
     chev: '<path d="M9 5l7 7-7 7"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
@@ -652,17 +662,17 @@
 
   // ---------------------------------------------------------------- views and navigation
   var VIEWS = {
-    today: { title: 'Today', icon: 'today' }, crm: { title: 'CRM', icon: 'crm' }, leads: { title: 'Leads', icon: 'leads' },
+    today: { title: 'Today', icon: 'today' }, crm: { title: 'CRM', icon: 'crm' }, leads: { title: 'Leads', icon: 'leads' }, near: { title: 'Nearby', icon: 'near' },
     money: { title: 'Money', icon: 'money' }, week: { title: 'This week', icon: 'week' }, tasks: { title: 'Tasks', icon: 'tasks' },
     find: { title: 'Find leads', icon: 'find' }, search: { title: 'Search', icon: 'search' }, settings: { title: 'Settings', icon: 'settings' },
     more: { title: 'More', icon: 'more' }, setup: { title: 'Connect', icon: 'settings' }
   };
   var TABS = ['today', 'crm', 'leads', 'money', 'more'];
-  var SIDE = ['today', 'crm', 'leads', 'money', 'tasks', 'week', 'find', 'settings'];
+  var SIDE = ['today', 'crm', 'leads', 'near', 'money', 'tasks', 'week', 'find', 'settings'];
   var UNDER_MORE = ['tasks', 'week', 'find', 'search', 'settings', 'setup'];
   function drawNav() {
     document.getElementById('tabs').innerHTML = TABS.map(function (v) {
-      var on = v === state.view || (v === 'more' && UNDER_MORE.indexOf(state.view) >= 0);
+      var on = v === state.view || (v === 'more' && UNDER_MORE.indexOf(state.view) >= 0) || (v === 'leads' && state.view === 'near');
       return '<button type="button" data-go="' + v + '" class="' + (on ? 'on' : '') + '">' + icon(VIEWS[v].icon) + '<span>' + VIEWS[v].title + '</span></button>';
     }).join('');
     document.getElementById('sideNav').innerHTML = SIDE.map(function (v) {
@@ -670,9 +680,9 @@
         icon(VIEWS[v].icon) + '<span>' + VIEWS[v].title + '</span></button>';
     }).join('');
     var phone = state.layout === 'phone';
-    var back = phone && UNDER_MORE.indexOf(state.view) >= 0;
+    var back = phone && (UNDER_MORE.indexOf(state.view) >= 0 || state.view === 'near');
     document.getElementById('backBtn').className = 'bbtn' + (back ? '' : ' hide');
-    document.getElementById('backLabel').textContent = 'More';
+    document.getElementById('backLabel').textContent = state.view === 'near' ? 'Leads' : 'More';
     document.getElementById('searchBtn').className = 'bbtn' + (state.view === 'search' ? ' hide' : '');
     document.getElementById('barTitle').textContent = VIEWS[state.view].title;
     stamp();
@@ -700,6 +710,7 @@
   var RENDER = {};
   function go(v, keepScroll) {
     if (!VIEWS[v]) v = 'today';
+    if (v !== 'near') stopNear();
     if (!inSheet && v !== 'setup' && v !== 'settings' && (!store.get('lifeos_url') || !store.get('lifeos_key'))) v = 'setup';
     if (state.view !== v) state.from = state.view;
     state.view = v;
@@ -1162,6 +1173,117 @@
   }
 
   // ---------------------------------------------------------------- Leads
+
+  // ---------------------------------------------------------------- Leads: filters and sorting, on the phone
+  // The sheet sends every lead of the campaign once; filters and sorts run here, so they are instant and work offline.
+  var lfTimer = 0;
+  var LF_SORTS = [['next', 'Next follow-up'], ['near', 'Nearest to me'], ['name', 'Name A to Z'], ['new', 'Newest added'], ['old', 'Oldest added'], ['fit', 'Best fit'], ['stage', 'Stage'], ['area', 'Place']];
+  var LF_IDS = { lfQ: 'q', lfArea: 'area', lfType: 'type', lfHas: 'has', lfCrm: 'crm', lfNext: 'next', lfFit: 'fit', lfSort: 'sort' };
+  function lfDefaults() { return { q: '', area: '', type: '', has: '', crm: '', next: '', fit: '', sort: 'next' }; }
+  var LF = (function () {
+    var d = lfDefaults();
+    try { var o = JSON.parse(store.get('lifeos_leadfilter') || '{}'); Object.keys(d).forEach(function (k) { if (typeof o[k] === 'string') d[k] = o[k]; }); if (typeof o.stage === 'string' && o.stage) state.stage = o.stage; } catch (e) { /* defaults */ }
+    return d;
+  })();
+  function lfSave() { var o = {}; Object.keys(LF).forEach(function (k) { o[k] = LF[k]; }); o.stage = state.stage; store.set('lifeos_leadfilter', JSON.stringify(o)); }
+  function leadArgs() { return [state.campaign, 'All', 3000]; }
+  function lfSel(id, label, opts, cur) {
+    return '<div><label class="l" style="margin-top:0">' + esc(label) + '</label><select id="' + id + '" aria-label="' + esc(label) + '">' +
+      opts.map(function (o) { return opt(o[0], o[1], cur); }).join('') + '</select></div>';
+  }
+  function leadType(l) { var t = String(l.Need || '').split('(')[0].trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : ''; }
+  function counts(all, fn) { var m = {}; all.forEach(function (l) { var v = fn(l); if (v) m[v] = (m[v] || 0) + 1; }); return Object.keys(m).sort().map(function (k) { return [k, k + ' (' + m[k] + ')']; }); }
+  // Place and type lists come from the leads themselves
+  function lfDynamic(all) {
+    var box = document.getElementById('lfDyn');
+    if (!box) return;
+    var areas = counts(all, function (l) { return String(l.Area || '').trim(); }), types = counts(all, leadType);
+    if (LF.area && !areas.some(function (a) { return a[0] === LF.area; })) areas.push([LF.area, LF.area + ' (0)']);
+    if (LF.type && !types.some(function (a) { return a[0] === LF.type; })) types.push([LF.type, LF.type + ' (0)']);
+    var htm = lfSel('lfArea', 'Place', [['', 'Every place']].concat(areas), LF.area) + (types.length ? lfSel('lfType', 'Type', [['', 'Every type']].concat(types), LF.type) : '');
+    if (box.getAttribute('data-h') !== htm) { box.innerHTML = htm; box.setAttribute('data-h', htm); }
+  }
+  var STAGE_ORDER = ['New', 'Qualified', 'To visit', 'Contacted', 'Visited', 'Replied', 'Call booked', 'Demo booked', 'Proposal sent', 'Trial', 'Won', 'Lost', 'Not a fit'];
+  var CLOSED_LEAD = ['Won', 'Lost', 'Not a fit'];
+  function filterLeads(all) {
+    var t0 = today(), wk = (function () { var d = new Date(); d.setDate(d.getDate() + 7); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); })();
+    var q = String(LF.q || '').trim().toLowerCase(), qd = q.replace(/\D/g, ''), st = state.stage || 'Open', fit = Number(LF.fit) || 0;
+    var pos = LF.sort === 'near' ? lastPos() : null;
+    var out = all.filter(function (l) {
+      var closed = CLOSED_LEAD.indexOf(l.Stage) >= 0, nd = l['Next date'] || '';
+      if (st === 'Open' && closed) return false;
+      if (st === 'Due' && (closed || !nd || nd > t0)) return false;
+      if (st !== 'Open' && st !== 'Due' && st !== 'All' && l.Stage !== st) return false;
+      if (LF.area && String(l.Area || '').trim() !== LF.area) return false;
+      if (LF.type && leadType(l) !== LF.type) return false;
+      if (LF.has === 'phone' && !l.Phone) return false;
+      if (LF.has === 'wa' && !l.whatsapp) return false;
+      if (LF.has === 'email' && !/@/.test(l.Email || '')) return false;
+      if (LF.has === 'web' && !l.Website) return false;
+      if (LF.has === 'nophone' && l.Phone) return false;
+      if (LF.crm === 'in' && !l['Deal ID']) return false;
+      if (LF.crm === 'out' && l['Deal ID']) return false;
+      if (LF.next === 'due' && (!nd || nd > t0)) return false;
+      if (LF.next === 'week' && (!nd || nd > wk)) return false;
+      if (LF.next === 'set' && !nd) return false;
+      if (LF.next === 'none' && nd) return false;
+      if (fit && (Number(l.Fit) || 0) < fit) return false;
+      if (q) {
+        var hay = [l.Name, l.Company, l.Address, l.Area, l.Need, l.Notes, l.Email, l.Website, l.Stage].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0 && !(qd.length >= 4 && String(l.Phone || '').replace(/\D/g, '').indexOf(qd) >= 0)) return false;
+      }
+      return true;
+    });
+    out.forEach(function (l) { l._km = pos && Number(l.Lat) && Number(l.Lng) ? kmBetween(pos.lat, pos.lng, Number(l.Lat), Number(l.Lng)) : null; });
+    function txt(a, b) { a = String(a || '').toLowerCase(); b = String(b || '').toLowerCase(); return a < b ? -1 : a > b ? 1 : 0; }
+    var by = {
+      next: function (a, b) { return txt(a['Next date'] || '9999', b['Next date'] || '9999') || (Number(b.Fit) || 0) - (Number(a.Fit) || 0) || txt(a.Name, b.Name); },
+      near: function (a, b) { var x = a._km === null ? 1e9 : a._km, y = b._km === null ? 1e9 : b._km; return x - y || txt(a.Name, b.Name); },
+      name: function (a, b) { return txt(a.Name, b.Name); },
+      'new': function (a, b) { return txt(b.Added, a.Added) || b.row - a.row; },
+      old: function (a, b) { return txt(a.Added, b.Added) || a.row - b.row; },
+      fit: function (a, b) { return (Number(b.Fit) || 0) - (Number(a.Fit) || 0) || txt(a.Name, b.Name); },
+      stage: function (a, b) { var x = STAGE_ORDER.indexOf(a.Stage), y = STAGE_ORDER.indexOf(b.Stage); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || txt(a.Name, b.Name); },
+      area: function (a, b) { return txt(a.Area, b.Area) || txt(a.Name, b.Name); }
+    };
+    return out.sort(by[LF.sort] || by.next);
+  }
+  function lfActive() {
+    var a = [];
+    if ((state.stage || 'Open') !== 'Open') a.push(['stage', state.stage === 'Due' ? 'Due today or late' : state.stage === 'All' ? 'Every lead' : state.stage]);
+    if (LF.area) a.push(['area', LF.area]);
+    if (LF.type) a.push(['type', LF.type]);
+    var lab = { has: { phone: 'Has phone', wa: 'Has WhatsApp', email: 'Has email', web: 'Has website', nophone: 'No phone' }, crm: { 'in': 'In CRM', out: 'Not in CRM' },
+      next: { due: 'Follow-up due', week: 'Follow-up in 7 days', set: 'Has a follow-up date', none: 'No follow-up date' } };
+    ['has', 'crm', 'next'].forEach(function (k) { if (LF[k]) a.push([k, lab[k][LF[k]] || LF[k]]); });
+    if (LF.fit) a.push(['fit', 'Fit ' + LF.fit + '+']);
+    if (LF.sort && LF.sort !== 'next') a.push(['sort', 'Sorted: ' + LF_SORTS.filter(function (s) { return s[0] === LF.sort; }).map(function (s) { return s[1]; })[0]]);
+    return a;
+  }
+  function lfChips(n, total) {
+    var a = lfActive(), box = document.getElementById('lfChips'), btn = document.getElementById('lfBtn');
+    var nf = a.filter(function (x) { return x[0] !== 'sort'; }).length;
+    if (btn) { btn.textContent = nf ? 'Filters · ' + nf : 'Filters'; btn.className = 'btn sm' + (nf ? ' primary' : ''); }
+    if (!box) return;
+    var line = '<p class="tiny lfCount">' + (n === total ? n + ' leads' : n + ' of ' + total + ' leads') + (LF.sort === 'near' && !lastPos() ? ' · finding your location for Nearest' : '') + '</p>';
+    box.innerHTML = (a.length ? '<div class="scrollx"><div class="chips lfOn">' + a.map(function (x) {
+      return '<button type="button" data-act="lfDrop" data-f="' + x[0] + '">' + esc(x[1]) + ' ×</button>';
+    }).join('') + '<button type="button" data-act="lfClear">Clear all</button></div></div>' : '') + line;
+  }
+  function lfChanged() { lfSave(); state.lfShown = 100; if (state.leads) keepScroll(function () { paintLeads(state.leads); }); }
+  // Nearest uses the last spot the phone shared; asks once for a fresh one when there is none or it is old.
+  function needPos() {
+    var p = lastPos();
+    if ((p && Date.now() - p.at < 600000) || !navigator.geolocation) return;
+    try {
+      navigator.geolocation.getCurrentPosition(function (x) {
+        var c = x.coords;
+        store.set('lifeos_lastpos', JSON.stringify({ lat: c.latitude, lng: c.longitude, acc: c.accuracy, at: Date.now() }));
+        if (state.view === 'leads' && LF.sort === 'near' && state.leads) keepScroll(function () { paintLeads(state.leads); });
+      }, function (e) { if (e && e.code === 1) toast('Location is off for this app, so Nearest can\'t sort. Settings, Privacy, Location Services, Safari Websites.'); },
+      { enableHighAccuracy: true, maximumAge: 60000, timeout: 20000 });
+    } catch (e) { /* no location here */ }
+  }
   var CLOSED_OR_SENT = ['Contacted', 'Replied', 'Call booked', 'Demo booked', 'Proposal sent', 'Trial', 'Won', 'Lost', 'Not a fit'];
   function loadCampaigns() {
     var c = cached('apiCampaigns', []), v = state.view, g = sync.gen;
@@ -1188,33 +1310,48 @@
         return '<button type="button" data-act="pickCampaign" data-c="' + esc(c.name) + '" class="' + (c.name === state.campaign ? 'on' : '') + '">' +
           esc(c.name) + ' · ' + c.total + '</button>';
       }).join('') + '</div></div>';
-      h += '<div class="toolbar"><select id="stageFilter" aria-label="Which leads">' + stages.map(function (s) {
-        return opt(s, s === 'Open' ? 'All open leads' : s === 'Due' ? 'Due today' : s === 'All' ? 'Every lead' : s, state.stage);
-      }).join('') + '</select><button type="button" class="btn sm" data-act="runCampaign">Find leads now</button></div>';
+      h += '<div class="toolbar"><input type="search" id="lfQ" placeholder="Search name, place, phone" autocomplete="off" value="' + esc(LF.q) + '">' +
+        '<button type="button" class="btn sm" id="lfBtn" data-act="lfToggle">Filters</button></div>' +
+        '<div id="lfPanel"' + (state.lfOpen ? '' : ' class="hide"') + '>' + group('', '<div class="pad lfGrid">' +
+        lfSel('stageFilter', 'Stage', stages.map(function (s) { return [s, s === 'Open' ? 'All open leads' : s === 'Due' ? 'Due today or late' : s === 'All' ? 'Every lead' : s]; }), state.stage) +
+        '<div id="lfDyn"></div>' +
+        lfSel('lfHas', 'Contact', [['', 'Any'], ['phone', 'Has phone'], ['wa', 'Has WhatsApp'], ['email', 'Has email'], ['web', 'Has website'], ['nophone', 'No phone']], LF.has) +
+        lfSel('lfCrm', 'CRM', [['', 'Any'], ['in', 'In CRM'], ['out', 'Not in CRM']], LF.crm) +
+        lfSel('lfNext', 'Follow-up', [['', 'Any'], ['due', 'Due today or late'], ['week', 'Due in 7 days'], ['set', 'Has a date'], ['none', 'No date']], LF.next) +
+        lfSel('lfFit', 'Fit', [['', 'Any'], ['3', '3 or more'], ['4', '4 or more'], ['5', '5 only']], LF.fit) +
+        lfSel('lfSort', 'Sort by', LF_SORTS, LF.sort) +
+        '</div>') + '</div>' +
+        '<div id="lfChips"></div>' +
+        '<div class="toolbar"><button type="button" class="btn sm" data-go="near">' + icon('near', 'sm') + 'Nearby</button><button type="button" class="btn sm" data-act="runCampaign">Find leads now</button></div>';
       if (cur && cur.needsPlace) h += group('', '<div class="pad">Set where to look for ' + esc(cur.name) + ' in Find leads.</div>');
       var ch = cached('apiCharts', []);
       if (ch && state.layout !== 'phone') {
         h += group('', '<div class="pad">' + lines([{ name: 'Found', cls: 's3', data: ch.leads.dayFound }, { name: 'Contacted', cls: 's1', data: ch.leads.dayContacted }], ch.dayLabels) + '</div>');
       }
       view.innerHTML = h + '<div id="leadList" class="split"><div class="skel"></div></div>';
-      var c = cached('apiLeads', [state.campaign, state.stage]), g = sync.gen, camp = state.campaign, stg = state.stage;
+      var la = leadArgs(), c = cached('apiLeads', la), g = sync.gen, camp = state.campaign;
       if (c) paintLeads(c);
       if (c && co) return null;
-      return read('apiLeads', camp, stg).then(function (list) {
-        if (state.view !== 'leads' || state.campaign !== camp || state.stage !== stg) return;
+      return read.apply(null, ['apiLeads'].concat(la)).then(function (list) {
+        if (state.view !== 'leads' || state.campaign !== camp) return;
         if (c && (g !== sync.gen || typing() || same(c, list))) return;
         keepScroll(function () { paintLeads(list); });
       }, function (e) { if (!c) throw e; });
     });
   };
   function leadMeta(l) {
-    return [l.Company && l.Company !== l.Name ? l.Company : '', l.Area, l['Distance km'] ? l['Distance km'] + ' km' : '', l.Stage].filter(function (x) { return x; }).join(' · ');
+    var km = l._km !== undefined && l._km !== null ? kmText(l._km) : l['Distance km'] ? l['Distance km'] + ' km' : '';
+    return [l.Company && l.Company !== l.Name ? l.Company : '', l.Area, km, l.Stage].filter(function (x) { return x; }).join(' · ');
   }
-  function paintLeads(list) {
-    state.leads = list;
+  function paintLeads(all) {
+    state.leads = all;
     var box = document.getElementById('leadList');
     if (!box) return;
-    if (!list.length) { box.className = ''; box.innerHTML = group('', empty('No leads here yet. Tap Find leads now, or pick another filter.')); return; }
+    lfDynamic(all);
+    var found = filterLeads(all), list = found.slice(0, state.lfShown || 100);
+    lfChips(found.length, all.length);
+    if (!all.length) { box.className = ''; box.innerHTML = group('', empty('No leads here yet. Tap Find leads now.')); return; }
+    if (!list.length) { box.className = ''; box.innerHTML = group('', empty('No leads match these filters.') + '<div class="btns" style="justify-content:center;padding:0 0 14px"><button type="button" class="btn sm" data-act="lfClear">Clear filters</button></div>'); return; }
     var wide = state.layout !== 'phone';
     var sel = state.lead && list.filter(function (l) { return l.Key === state.lead; })[0];
     if (wide && !sel) sel = list[0];
@@ -1225,14 +1362,15 @@
         icon('chev', 'sm chev') + '</div>';
     }).join('');
     box.className = 'split';
-    box.innerHTML = '<div><div class="group">' + rows + '</div></div>' + (wide ? '<div class="pane" id="leadPane">' + (sel ? leadDetail(sel) : '') + '</div>' : '');
+    var moreBtn = found.length > list.length ? '<div class="btns" style="justify-content:center;margin:-4px 0 16px"><button type="button" class="btn sm" data-act="lfMore">Show ' + Math.min(100, found.length - list.length) + ' more</button></div>' : '';
+    box.innerHTML = '<div><div class="group">' + rows + '</div>' + moreBtn + '</div>' + (wide ? '<div class="pane" id="leadPane">' + (sel ? leadDetail(sel) : '') + '</div>' : '');
     if (wide && sel) state.lead = sel.Key;
   }
   function leadDetail(l) {
     var stages = (state.meta && state.meta.stages) || [];
     var links = '';
     if (l.Phone) links += '<a class="btn sm" href="tel:' + esc(String(l.Phone).replace(/[^\d+]/g, '')) + '">' + icon('phone', 'sm') + 'Call</a>';
-    if (safeUrl(l.Map)) links += '<a class="btn sm" href="' + esc(l.Map) + '" target="_blank" rel="noopener">Map</a>';
+    if (l.Address || l.Lat || l.Area) links += '<a class="btn sm" href="' + esc(appleMaps({ lat: l.Lat, lng: l.Lng, pin: l.Pin, Address: l.Address, Name: l.Name, Area: l.Area })) + '">Directions</a>';
     if (safeUrl(l.Link)) links += '<a class="btn sm" href="' + esc(l.Link) + '" target="_blank" rel="noopener">Open post</a>';
     if (safeUrl(l.Website)) links += '<a class="btn sm" href="' + esc(l.Website) + '" target="_blank" rel="noopener">Website</a>';
     var msg = l['Draft message'] || '';
@@ -1324,6 +1462,217 @@
     }).join('') : empty('No cities yet.');
   }
 
+  // ---------------------------------------------------------------- Nearby: open leads, nearest first
+  // Uses the phone's location only while this screen is open. No map tiles: a list with distance and an arrow.
+  // Directions open in Apple Maps. Pins (Lat and Lng) come from the sheet, which looks up each address once.
+  var near = { camp: '', data: null, pos: null, watch: null, heading: null, compass: false, err: '', busy: false,
+    shown: 40, painted: null, autoPinned: '', raf: 0, lastHead: null, onOri: null };
+  var WORDS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  function rad(d) { return d * Math.PI / 180; }
+  function kmBetween(a, b, c, d) {
+    var x = Math.sin(rad(c - a) / 2), y = Math.sin(rad(d - b) / 2);
+    var h = x * x + Math.cos(rad(a)) * Math.cos(rad(c)) * y * y;
+    return 12742 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  }
+  function bearing(a, b, c, d) {
+    var y = Math.sin(rad(d - b)) * Math.cos(rad(c));
+    var x = Math.cos(rad(a)) * Math.sin(rad(c)) - Math.sin(rad(a)) * Math.cos(rad(c)) * Math.cos(rad(d - b));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+  function compassWord(b) { return WORDS[Math.round(b / 45) % 8]; }
+  function kmText(k) { return k < 1 ? Math.max(10, Math.round(k * 100) * 10) + ' m' : k < 10 ? k.toFixed(1) + ' km' : Math.round(k) + ' km'; }
+  // Apple Maps, never Google Maps. A rough pin (only the area was found) sends the address instead, so Maps finds the street.
+  function appleMaps(l) {
+    if (l && l.lat && l.lng && l.pin !== 'approx') return 'https://maps.apple.com/?daddr=' + Number(l.lat).toFixed(6) + ',' + Number(l.lng).toFixed(6);
+    var where = (l && (l.Address || [l.Name, l.Area].filter(function (x) { return x; }).join(', '))) || '';
+    return 'https://maps.apple.com/?daddr=' + enc(where);
+  }
+  function nearKey(c) { return cacheKey('apiNearby', [c]); }
+  function nearStored(c) { try { var r = store.get(nearKey(c)); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+  function lastPos() {
+    try { var p = JSON.parse(store.get('lifeos_lastpos') || 'null'); return p && isFinite(p.lat) && isFinite(p.lng) ? p : null; } catch (e) { return null; }
+  }
+  function stopNear() {
+    if (!near) return;
+    if (near.watch !== null && navigator.geolocation) { try { navigator.geolocation.clearWatch(near.watch); } catch (e) { /* gone */ } }
+    near.watch = null;
+    if (near.onOri) { window.removeEventListener('deviceorientation', near.onOri); near.onOri = null; }
+    near.compass = false; near.heading = null; near.lastHead = null;
+  }
+  RENDER.near = function () {
+    if (!cached('apiCampaigns', [])) skeleton('Nearby');
+    return loadCampaigns().then(function (cs) {
+      if (state.view !== 'near') return null;
+      var leadCs = cs.filter(function (c) { return c.goesTo === 'Leads'; });
+      if (!leadCs.length) { view.innerHTML = head('Nearby') + group('', empty('No lead campaigns yet. Add one in Find leads.')); return null; }
+      if (!state.campaign || !leadCs.some(function (c) { return c.name === state.campaign; })) state.campaign = leadCs[0].name;
+      if (near.camp !== state.campaign) { near.camp = state.campaign; near.data = null; near.shown = 40; }
+      var h = head('Nearby', 'Open leads, nearest first. Tap one for directions in Apple Maps.');
+      if (leadCs.length > 1) h += '<div class="scrollx"><div class="chips">' + leadCs.map(function (c) {
+        return '<button type="button" data-act="nearCampaign" data-c="' + esc(c.name) + '" class="' + (c.name === state.campaign ? 'on' : '') + '">' + esc(c.name) + '</button>';
+      }).join('') + '</div></div>';
+      view.innerHTML = h + '<div id="nearTop"></div><div id="nearList"></div>';
+      near.data = near.data || nearStored(near.camp);
+      if (!near.pos) { var lp = lastPos(); if (lp) near.pos = { lat: lp.lat, lng: lp.lng, acc: lp.acc, at: lp.at, old: true }; }
+      near.painted = null;
+      paintNear();
+      startLocation();
+      if (state.cacheOnly) return null;
+      return fetchNear(0);
+    });
+  };
+  function startLocation() {
+    if (near.watch !== null) return;
+    if (!navigator.geolocation) { near.err = 'This browser cannot share your location.'; paintNearTop(); return; }
+    try {
+      near.watch = navigator.geolocation.watchPosition(function (p) {
+        var c = p.coords;
+        near.err = '';
+        near.pos = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, at: Date.now() };
+        store.set('lifeos_lastpos', JSON.stringify({ lat: c.latitude, lng: c.longitude, acc: c.accuracy, at: Date.now() }));
+        if (state.view !== 'near') return;
+        // the first fix pins the leads around you that have no pin yet, once per screen visit
+        if (near.data && near.data.left > 0 && near.autoPinned !== near.camp && !near.busy) { near.autoPinned = near.camp; fetchNear(25); }
+        paintNear();
+      }, function (e) {
+        near.err = e && e.code === 1 ? 'Location is off for this app. On iPhone: Settings, Privacy, Location Services, Safari Websites, While Using the App. Then open this screen again.'
+          : e && e.code === 3 ? 'Still looking for your location. Step outside or wait a moment.' : 'Your location is not available right now.';
+        if (e && e.code === 1) stopNear();
+        if (state.view === 'near') paintNearTop();
+      }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+    } catch (e) { near.err = 'Your location is not available right now.'; paintNearTop(); }
+  }
+  // pin: how many leads without a pin the sheet should look up first (0 just reads)
+  function fetchNear(pin) {
+    var camp = near.camp, pos = near.pos && !near.pos.old ? near.pos : null;
+    if (pin) { near.busy = true; paintNearTop(); }
+    return call('apiNearby', camp, pos ? pos.lat : '', pos ? pos.lng : '', pin || 0).then(function (d) {
+      near.busy = false;
+      if (!d || !d.leads) return;
+      try { store.set(nearKey(camp), JSON.stringify(d)); } catch (e) { /* storage full: still shown */ }
+      if (near.camp !== camp) return;
+      near.data = d;
+      if (pin && d.stopped) toast('Google\'s free map lookups for today are used up. The rest get pins tomorrow.');
+      else if (pin) toast(d.done ? 'Put ' + d.done + ' more leads on the map.' : 'No more pins found.');
+      if (state.view === 'near') { near.painted = null; paintNear(); }
+      // a first fix that came before the list: pin now
+      if (!pin && d.left > 0 && near.pos && !near.pos.old && near.autoPinned !== camp) { near.autoPinned = camp; return fetchNear(25); }
+    }, function (e) {
+      near.busy = false;
+      if (state.view === 'near') paintNearTop();
+      if (!near.data) throw e;
+      if (e && e.retry) { sync.offline = sync.offline || /No connection/.test(e.message); stamp(); }
+      else toast(e && e.message ? e.message : 'Could not check the sheet just now.');
+    });
+  }
+  function nearSorted() {
+    var d = near.data, p = near.pos;
+    if (!d || !d.leads) return [];
+    var list = d.leads.map(function (l) {
+      var o = { l: l, km: null, b: null };
+      if (p) { o.km = kmBetween(p.lat, p.lng, l.lat, l.lng); o.b = bearing(p.lat, p.lng, l.lat, l.lng); }
+      return o;
+    });
+    if (p) list.sort(function (a, b) { return a.km - b.km; });
+    return list;
+  }
+  function paintNearTop() {
+    var box = document.getElementById('nearTop');
+    if (!box) return;
+    var d = near.data, p = near.pos, out = '';
+    if (near.err) out += group('', '<div class="pad">' + esc(near.err) + '</div>');
+    else if (!p) out += group('', '<div class="pad">Finding your location…</div>');
+    else {
+      var line = p.old ? 'Your last known spot (' + esc(ago(p.at)) + '). Updating…' : 'Location ±' + Math.round(p.acc || 0) + ' m';
+      var comp = '';
+      if (window.DeviceOrientationEvent && !near.compass) comp = '<button type="button" class="btn sm" data-act="nearCompass">Turn on compass</button>';
+      out += '<div class="toolbar nearBar"><span class="t2 grow">' + line + ' · ' + (near.compass ? 'Arrows point the way. Hold the phone flat.' : 'Arrows: up is north.') + '</span>' + comp + '</div>';
+    }
+    if (d && d.left > 0) {
+      out += group('', '<div class="pad"><div class="t2">' + d.left + ' open leads have no map pin yet.' + (d.stopped ? ' Google\'s free lookups for today are used up; more tomorrow.' : '') + '</div>' +
+        '<div class="btns"><button type="button" class="btn sm" data-act="nearPin"' + (near.busy || d.stopped ? ' disabled' : '') + '>' +
+        (near.busy ? 'Putting leads on the map…' : 'Put 25 more on the map') + '</button></div></div>');
+    } else if (near.busy) out += group('', '<div class="pad t2">Putting leads on the map…</div>');
+    box.innerHTML = out;
+  }
+  function nearRow(o) {
+    var l = o.l, url = esc(appleMaps(l)), rough = l.pin === 'approx';
+    var dist = o.km === null ? '' : (rough ? '~' : '') + kmText(o.km);
+    var meta = [o.b === null ? '' : compassWord(o.b), l.Area, l.Stage].filter(function (x) { return x; }).join(' · ');
+    var rot = o.b === null ? 0 : near.compass && near.heading !== null ? o.b - near.heading : o.b;
+    var btns = '<a class="btn sm primary" href="' + url + '">Directions</a>';
+    if (l.Phone) btns += '<a class="btn sm" href="tel:' + esc(String(l.Phone).replace(/[^\d+]/g, '')) + '">' + icon('phone', 'sm') + 'Call</a>';
+    if (l.whatsapp) btns += '<a class="btn sm" href="https://wa.me/' + esc(l.whatsapp) + '" target="_blank" rel="noopener">' + icon('chat', 'sm') + 'WhatsApp</a>';
+    btns += '<button type="button" class="btn sm" data-act="nearLead" data-row="' + esc(l.row) + '" data-key="' + esc(l.Key) + '">Details</button>';
+    return '<div class="cell nr">' +
+      '<a class="nArrow" href="' + url + '" aria-label="Directions to ' + esc(l.Name) + '">' +
+      (o.b === null ? '' : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" data-b="' + o.b.toFixed(1) + '" style="transform:rotate(' + rot.toFixed(1) + 'deg)"><path d="M12 3l6 16-6-3.5L6 19z"/></svg>') +
+      '<span>' + esc(dist) + '</span></a>' +
+      '<div class="grow"><a class="nName" href="' + url + '"><div class="t trunc">' + esc(l.Name) + (rough ? ' <span class="tag">rough pin</span>' : '') + '</div>' +
+      '<div class="t2 trunc">' + esc(meta) + '</div></a><div class="btns nBtns">' + btns + '</div></div></div>';
+  }
+  function noPinRow(l) {
+    var btns = '<a class="btn sm" href="' + esc(appleMaps(l)) + '">Directions</a>';
+    if (l.Phone) btns += '<a class="btn sm" href="tel:' + esc(String(l.Phone).replace(/[^\d+]/g, '')) + '">' + icon('phone', 'sm') + 'Call</a>';
+    btns += '<button type="button" class="btn sm" data-act="nearLead" data-row="' + esc(l.row) + '" data-key="' + esc(l.Key) + '">Details</button>';
+    return '<div class="cell nr"><div class="grow"><div class="t trunc">' + esc(l.Name) + '</div><div class="t2 trunc">' +
+      esc([l.Area, l.pin === 'none' ? 'address not found on the map' : 'no pin yet'].filter(function (x) { return x; }).join(' · ')) + '</div><div class="btns nBtns">' + btns + '</div></div></div>';
+  }
+  function paintNear() {
+    paintNearTop();
+    var box = document.getElementById('nearList');
+    if (!box) return;
+    var p = near.pos;
+    // redraw the list only when you have moved 25 m or more, so it never jumps under your thumb
+    if (near.painted && p && near.painted.lat !== undefined && kmBetween(near.painted.lat, near.painted.lng, p.lat, p.lng) < 0.025) return;
+    near.painted = p ? { lat: p.lat, lng: p.lng } : {};
+    var d = near.data;
+    if (!d) { box.innerHTML = '<div class="skel"></div><div class="skel"></div>'; return; }
+    var list = nearSorted(), out = '';
+    if (!list.length && !(d.noPin || []).length) { box.innerHTML = group('', empty('No open leads in this campaign.')); return; }
+    if (list.length) {
+      out += group(p ? 'Nearest first' : near.err ? 'Leads with a map pin' : 'Waiting for your location', list.slice(0, near.shown).map(nearRow).join(''));
+      if (list.length > near.shown) out += '<div class="btns" style="justify-content:center;margin:-4px 0 16px"><button type="button" class="btn sm" data-act="nearMore">Show ' + Math.min(40, list.length - near.shown) + ' more</button></div>';
+    }
+    var np = d.noPin || [];
+    if (np.length) out += group('No map pin (' + np.length + ')', np.slice(0, 20).map(noPinRow).join('')) +
+      (np.length > 20 ? '<p class="tiny" style="margin:-4px 16px 16px">The rest are on the Leads screen.</p>' : '');
+    var y = scroller.scrollTop;
+    box.innerHTML = out;
+    scroller.scrollTop = y;
+  }
+  // Turns the arrows with the phone. Light: at most once a frame, only when the heading moved 3 degrees.
+  function turnArrows() {
+    near.raf = 0;
+    if (near.heading === null || state.view !== 'near') return;
+    if (near.lastHead !== null && Math.abs(((near.heading - near.lastHead + 540) % 360) - 180) < 3) return;
+    near.lastHead = near.heading;
+    var a = document.querySelectorAll('#nearList .nArrow svg');
+    for (var i = 0; i < a.length; i++) a[i].style.transform = 'rotate(' + (Number(a[i].getAttribute('data-b')) - near.heading).toFixed(1) + 'deg)';
+  }
+  function startCompass() {
+    function listen() {
+      near.onOri = function (e) {
+        var hd = null;
+        if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) hd = e.webkitCompassHeading + (Number(window.orientation) || 0);
+        else if (e.absolute && typeof e.alpha === 'number') hd = 360 - e.alpha;
+        if (hd === null) return;
+        near.heading = (hd + 360) % 360;
+        if (!near.compass) { near.compass = true; paintNearTop(); }
+        if (!near.raf) near.raf = window.requestAnimationFrame ? window.requestAnimationFrame(turnArrows) : setTimeout(turnArrows, 16);
+      };
+      window.addEventListener('deviceorientation', near.onOri);
+      setTimeout(function () { if (state.view === 'near' && near.onOri && near.heading === null) toast('No compass reading on this device. Arrows stay north-up.'); }, 3000);
+    }
+    var D = window.DeviceOrientationEvent;
+    if (D && typeof D.requestPermission === 'function') {
+      return D.requestPermission().then(function (s) { if (s === 'granted') listen(); else toast('Compass not allowed. Arrows stay north-up.'); },
+        function () { toast('Compass not allowed. Arrows stay north-up.'); });
+    }
+    listen();
+    return Promise.resolve();
+  }
+
   // ---------------------------------------------------------------- Setup, Settings, More, Search
   RENDER.setup = function () {
     view.innerHTML = head('Connect', 'Paste the two things from the sheet menu: Life OS, then Make phone app key. They stay on this device.') +
@@ -1410,7 +1759,7 @@
       '<p class="tiny" style="margin:-4px 16px 12px">Won and Lost are always the last two stages.</p>';
   }
   RENDER.more = function () {
-    view.innerHTML = head('More') + group('', ['tasks', 'week', 'find', 'search', 'settings'].map(function (v) {
+    view.innerHTML = head('More') + group('', ['near', 'tasks', 'week', 'find', 'search', 'settings'].map(function (v) {
       return '<div class="cell tap" data-go="' + v + '"><span style="color:var(--blue)">' + icon(VIEWS[v].icon) + '</span><div class="grow"><div class="t">' + VIEWS[v].title + '</div></div>' + icon('chev', 'sm chev') + '</div>';
     }).join('')) + '<p class="tiny" style="text-align:center;margin:18px 0">' + esc(ago(state.lastSync)) + '</p>';
     return Promise.resolve();
@@ -1717,7 +2066,7 @@
     var g = closest(ev.target, '[data-go]');
     if (g) { closeSheet(); go(g.getAttribute('data-go')); return; }
     if (closest(ev.target, '#shade') || closest(ev.target, '#sheetClose')) { closeSheet(); return; }
-    if (closest(ev.target, '#backBtn')) { go('more'); return; }
+    if (closest(ev.target, '#backBtn')) { go(state.view === 'near' ? 'leads' : 'more'); return; }
     if (closest(ev.target, '#searchBtn')) { go('search'); return; }
     if (closest(ev.target, '#syncBtn')) { syncNow().catch(fail); return; }
     if (closest(ev.target, '#sideBtn')) { html.className = /\bsideOpen\b/.test(html.className) ? html.className.replace(/\bsideOpen\b/, '').trim() : (html.className + ' sideOpen').trim(); return; }
@@ -1728,6 +2077,20 @@
     if (b.tagName === 'BUTTON') b.disabled = true;
     var p = null;
     var leadBox = closest(b, '.lead');
+    if (act === 'lfToggle') { state.lfOpen = !state.lfOpen; var pn = document.getElementById('lfPanel'); if (pn) pn.className = state.lfOpen ? '' : 'hide'; b.disabled = false; return; }
+    if (act === 'lfClear') { LF = lfDefaults(); state.stage = 'Open'; state.lead = null; lfSave(); go('leads', true); return; }
+    if (act === 'lfDrop') { var f = b.getAttribute('data-f'); if (f === 'stage') state.stage = 'Open'; else LF[f] = f === 'sort' ? 'next' : ''; lfSave(); go('leads', true); return; }
+    if (act === 'lfMore') { state.lfShown = (state.lfShown || 100) + 100; keepScroll(function () { paintLeads(state.leads); }); return; }
+    if (act === 'nearCampaign') { state.campaign = b.getAttribute('data-c'); go('near', true); return; }
+    if (act === 'nearPin') { fetchNear(25).catch(fail); return; }
+    if (act === 'nearMore') { near.shown += 40; near.painted = null; paintNear(); return; }
+    if (act === 'nearCompass') { startCompass().then(function () { b.disabled = false; }); return; }
+    if (act === 'nearLead') {
+      var nc = near.camp;
+      p = call('apiLeadOne', nc, b.getAttribute('data-row'), b.getAttribute('data-key')).then(function (l) {
+        b.disabled = false; state.campaign = nc; openSheet(l.Name, leadDetail(l));
+      });
+    }
     if (act === 'goLeads') { state.campaign = b.getAttribute('data-c'); state.stage = 'Due'; state.lead = null; go('leads'); return; }
     if (act === 'pickCampaign') { state.campaign = b.getAttribute('data-c'); state.lead = null; go('leads', true); return; }
     if (act === 'openLead') {
@@ -1940,7 +2303,8 @@
   document.addEventListener('change', function (ev) {
     var el = ev.target;
     var act = el.getAttribute && el.getAttribute('data-act');
-    if (el.id === 'stageFilter') { state.stage = el.value; state.lead = null; go('leads', true); return; }
+    if (el.id === 'stageFilter') { state.stage = el.value; state.lead = null; lfChanged(); return; }
+    if (el.id && el.id.indexOf('lf') === 0 && LF_IDS[el.id]) { LF[LF_IDS[el.id]] = el.value; state.lead = null; if (el.id === 'lfSort' && el.value === 'near') needPos(); lfChanged(); return; }
     if (el.id === 'pKind') {
       var crmNow = (state.pending || {}).kind === 'CRM update';
       if (crmNow || el.value === 'CRM update') { var pv = state.pending || {}; pv.kind = el.value; document.getElementById('preview').innerHTML = previewForm(pv); return; }
@@ -2009,6 +2373,7 @@
   document.addEventListener('input', function (ev) {
     var el = ev.target;
     if (el.id === 'q') { clearTimeout(searchTimer); searchTimer = setTimeout(function () { runSearch(el.value); }, 280); }
+    if (el.id === 'lfQ') { clearTimeout(lfTimer); lfTimer = setTimeout(function () { LF.q = el.value; state.lead = null; lfChanged(); }, 150); }
     if (el.id === 'dealFilter') {
       clearTimeout(filterTimer);
       filterTimer = setTimeout(function () {
