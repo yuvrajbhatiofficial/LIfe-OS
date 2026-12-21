@@ -1,6 +1,6 @@
 // Keeps the app's own screen on the phone so it opens instantly, even offline.
 // Your data is never cached here: every call to your sheet goes straight to Google.
-var CACHE = 'lifeos-shell-v5';
+var CACHE = 'lifeos-shell-v7';
 var SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
